@@ -1,10 +1,10 @@
 # ENVIT Control — Implementation Plan
 
-작성일 2026-12-01 · 최종 개정 2026-12-02 (2차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
+작성일 2026-12-01 · 최종 개정 2026-12-02 (3차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
 
 개정 이력: [Implementation Plan Revision History](Implementation%20Plan%20Revision%20History.md)
 
-상태: 개발자 검토를 마치고 Phase 0을 시작했다(2026-12-02). 미결 항목과 확인이 필요한 항목은 §10.1에서 번호로 관리한다.
+상태: Phase 0(`v00.00.01`)을 마치고 Phase 1을 연속 진행(`CLAUDE.md` §5.6)으로 시작했다(2026-12-02). 미결 항목과 확인이 필요한 항목은 §10.1에서 번호로 관리한다.
 
 ## 1. 목적과 범위
 
@@ -29,7 +29,7 @@
 | 이전 Host Program | `C:\workspace\GUI\SFM5_Control` | 기능과 화면 구성만 참고한다. Protocol 계층과 Code-behind 구조는 가져오지 않는다(§5.4) |
 | 제조용 Host Program | `C:\workspace\GUI\ENVIT_Manufacture` | Solution 구조, DLL 참조 방식, 작업 규칙(`CLAUDE.md`)의 본보기 |
 | PSU 기능 참고 | `C:\workspace\GUI\NEVO_Control\NEVO_Data_Logger` | Configuration의 PSU Tab(§7.4) |
-| UI 초안 | 개발자 제공 그림 4장(2026-12-01): Connection Window, User Mode, Admin Mode, Configuration Window | 저장소의 `Prompt/UI_Draft/`에 둔다. 그림 파일은 개발자가 넣는다 |
+| UI 초안 | `Prompt/UI_Draft/UI_Design_rev1_261202.pptx`(Slide 4장: Connection Window, User Mode, Admin Mode, Configuration Window) | 개발자 제공(2026-12-01 그림, 2026-12-02 파일) |
 | Icon | `resource\icon.png` | Connection Window에 표시, Admin Mode 진입 조작 대상(§6.2) |
 
 Protocol 값의 기준은 Firmware 저장소의 코드와 DLL이다. Firmware나 DLL이 바뀌면 §4.1을 함께 고친다.
@@ -54,11 +54,14 @@ Protocol 값의 기준은 Firmware 저장소의 코드와 DLL이다. Firmware나
 | D14 | Factory Tab | 조회만 한다 | 개발자 결정(2026-12-01). 기록은 `ENVIT_Manufacture`의 일이다 |
 | D15 | System Tab | Fan, 출력 복원 설정, 기본값 복원, 비상 정지를 Admin Mode의 System Tab에 둔다 | 개발자 결정(2026-12-01). UI 초안에 없는 기능의 위치 |
 | D16 | Admin Mode 진입 조작 | Connection Window의 Icon을 3초 길게 누른다 | 개발자 결정(2026-12-01) |
-| D17 | 다국어 | 화면 문자열은 `.resx`에만 둔다(영어 기본, 한국어 `ko`) | D2. `ENVIT_Manufacture`와 같다 |
+| D17 | 다국어 | 화면 문자열은 `.resx`에만 둔다(영어 기본, 한국어 `ko`). Program은 항상 English로 시작한다. 한국어 전환은 Admin Mode의 Main Window에만 두고, 연결을 끝내면 English로 돌아간다. 언어는 저장하지 않는다. User Mode에 넣을지는 뒤에 정한다(P-10) | D2. 언어 전환의 범위는 개발자 결정(2026-12-02) |
 | D18 | Tool Name | 이름은 ENVIT Control이다. 화면에는 `ENVIT Control`로 적고, 공백을 쓸 수 없는 Commit 제목과 Tag에는 `ENVIT_Control`로 적는다(`[ENVIT_Control vMM.mm.pp]`, `ENVIT_Control_vMM.mm.pp`) | 개발자 결정(2026-12-02). git Tag 이름에는 공백을 쓸 수 없다 |
 | D19 | 저장소 | 원격은 `https://github.com/good-days/ENVIT_Control.git`이다. `DLL\`은 참조하는 `CS\Full`의 `.dll`, `.pdb`, `.xml`만 저장소에 넣는다 | 개발자 결정(2026-12-02). `DLL\`의 범위는 `ENVIT_Manufacture`의 `.gitignore`와 같다 |
 | D20 | LED On / Off와 PSU 출력 | LED의 Continuous On / Off는 PSU 출력 On / Off와 같은 동작이다. Main Window는 `Led.SetContOnOff`를 쓰고, PSU Tab의 On / Off와 같은 상태를 보인다(§7.2, §7.4) | 개발자 결정(2026-12-02). Firmware의 `0xCD`가 `0x98`의 처리 함수를 그대로 부르고 Continuous Mode 진입만 더한다(`C:\workspace\PSU_Main_Controller\Application\Core\Src\Protocol\proto_app_led_handler.c:125-148`) |
 | D21 | 배포 | User Mode와 Admin Mode를 담은 Program 하나를 그대로 배포한다. Mode별로 실행 파일을 나누지 않는다. Admin Mode의 보호는 Key 입력(D6)에 둔다 | 개발자 결정(2026-12-02) |
+| D22 | 연결 끊김 | 연결 중에 통신이 예고 없이 끊기면 알리고 Main Window를 닫아 Connection Window로 돌아간다. 자동으로 다시 연결하지 않는다. Admin Mode는 Key를 다시 입력받는다(§5.3, §6.2) | 개발자 결정(2026-12-02) |
+| D23 | 지원하지 않는 영역 | Main Window의 영역은 UI 초안의 자리와 Column 비율을 그대로 두고, Device가 지원하지 않는 영역은 흐리게 하고 지원하지 않음을 적는다. 숨기지 않는다(§7.2) | 개발자 결정(2026-12-02) |
+| D24 | 연결 설정 저장 | 마지막으로 연결한 설정(Link 종류, Serial Port 이름, UDP / TCP, IP, Port)을 `%LOCALAPPDATA%\ENVIT_Control\settings.json`에 저장해 다음 실행 때 채운다. Key와 Mode는 저장하지 않는다(§7.1) | 개발자 결정(2026-12-02). Device 검색이 없어 주소를 직접 입력한다(R5) |
 
 ## 4. Device와 DLL 요약
 
@@ -144,6 +147,8 @@ Protocol 값의 기준은 Firmware 저장소의 코드와 DLL이다. Firmware나
 
 주기는 미결이다(P-3). User Mode의 Polling은 사용자 영역 Command만 쓴다.
 
+연결 끊김 감지(D22): UDP는 연결이 끊긴 것을 요청의 Timeout으로만 알 수 있다. 그래서 `Sys.GetOperMode`를 1 s마다 읽고, 요청이 3번 연속 Timeout이나 Link 오류로 끝나면 끊긴 것으로 본다. Device가 거부(NAK)한 것은 끊김으로 세지 않는다. 이 주기는 Phase 1의 값이며 P-3에서 다른 Polling과 함께 다시 정할 수 있다.
+
 ### 5.4 선행 Host Program에서 가져오는 것
 
 | 대상 | 가져오는 것 | 가져오지 않는 것 |
@@ -167,6 +172,7 @@ Protocol 값의 기준은 Firmware 저장소의 코드와 DLL이다. Firmware나
 | Configuration: Calibration, Update, Factory, PSU, System | 숨김 | 가능 |
 | Message Log | 가능 | 가능 |
 | Protocol Log | 숨김 | 가능 |
+| 한국어 전환 | 숨김(English) | 가능(D17) |
 
 Mode를 바꾸려면 연결을 끊고 Connection Window에서 다시 연결한다.
 
@@ -178,7 +184,8 @@ Mode를 바꾸려면 연결을 끊고 Connection Window에서 다시 연결한�
 4. Device가 거부하면(NAK `Invalid`) 알리고 연결을 끊는다. Device는 틀린 Key를 횟수 제한 없이 받으므로 Program도 횟수로 막지 않는다.
 
 - Application은 Master Key와 Device별 Admin Key를 모두 받는다. Bootloader는 Master Key만 받는다(Firmware Plan §6).
-- Ethernet은 재연결하면 Device가 잠긴다. 재연결 뒤 메모리의 Key로 다시 Unlock한다.
+- Ethernet은 재연결하면 Device가 잠긴다. Program이 스스로 다시 연결하는 경우(Network 적용 §7.3, Update 뒤 Reset §7.6)에는 메모리의 Key로 다시 Unlock한다.
+- Key는 연결(Session)과 함께 둔다. 연결을 끝내거나 끊기면(D22) 지우고, 다음 Admin Mode 진입 때 다시 입력받는다. D6의 범위 안에서 더 일찍 지우는 것이다.
 - Admin Mode를 끝낼 때 `Admin.Lock()`을 보낸다. Serial은 Port를 닫아도 Unlock이 유지되기 때문이다(§4.3).
 
 ### 6.3 연결 순서와 판정
@@ -216,6 +223,7 @@ Admin Mode:
 |---|---|
 | Serial | Port 선택과 목록 새로 고침(`EnvitSerialTransport.GetPortNames()`). 속도 선택 없음(D7) |
 | Ethernet | UDP / TCP 선택, IP 4칸, Port. 기본값 `192.168.0.100`, `1000` |
+| 시작값 | 마지막으로 연결한 설정을 채운다(D24). 설정 파일이 없거나 읽지 못하면 기본값이다 |
 | Connect | User Mode로 연결(§6.3) |
 | Icon | `resource\icon.png`. 3초 길게 누르면 Key 입력 뒤 Admin Mode로 연결(§6.2) |
 | 상태 표시줄 | 대기, 연결 중, 실패 원인, 거부 안내 |
@@ -237,7 +245,8 @@ TCP 연결 실패는 원인을 구분해 알린다: 거부(다른 Program이 연
 | Log | Message Log, Protocol Log(Admin Mode만). 접고 펼 수 있다 | `EnvitDevice.Trace` | 동작 |
 
 - Column 비율은 UI 초안을 따른다: Trigger Input 1 : Trigger Output 1, Continuous 2 : Strobe 4 : Sequential 4.
-- 영역의 활성 여부는 `GetDevInfo`의 Trigger Input 수, Trigger Output 수, Motor 수, Mode Mask로 정한다. 비활성 영역을 숨길지 흐리게 둘지는 Phase 1 Instruction에서 정한다.
+- 영역의 활성 여부는 `GetDevInfo`의 Trigger Input 수, Trigger Output 수, Motor 수, Mode Mask로 정한다. 지원하지 않는 영역은 자리를 두고 흐리게 보인다(D23).
+- Admin Mode의 Top bar에는 언어 전환(EN / KO)이 더 있다(D17).
 - Data Save는 User Data 전체를 저장한다: Network 설정, PSU 목표값, 밝기, Calibration, 출력 복원 설정, Trigger 설정, 현재 Mode와 켜진 출력(`.xml` `M:...EnvitSysCommands.SaveUserData`).
 - PSU 이상 표시(D11): `Ps.GetState`의 `Lost`, `Fault`와 `Ps.GetOutputState`의 `Error`에 해당하는 Channel, 그리고 `Usable`이 아닌 Channel에 표시한다. Device가 이상 상태(`Abnormal`이 `None`이 아님)이면 모든 Channel에 표시한다. 원인은 Message Log에 적는다.
 - Continuous On / Off(D20): `Led.SetContOnOff`는 `Ps.SetOnOff`와 같은 출력을 켜고 끄며, 보낼 때 Device가 Continuous Mode로 들어간다. 전류 한계를 설정하지 않은 Channel처럼 PSU 출력을 켤 수 없는 상태면 Device가 거부한다. 거부되면 표시를 Device의 값으로 되돌리고 원인을 Message Log에 적는다.
@@ -353,16 +362,16 @@ ENVIT_Control/
 
 ### 10.1 남은 항목
 
-P-1(Tool Name), P-2(저장소), P-5(LED On / Off와 PSU 출력)는 2026-12-02에 정해져 §3의 D18, D19, D20으로 옮겼다. 번호는 다시 쓰지 않는다.
+P-1(Tool Name), P-2(저장소), P-5(LED On / Off와 PSU 출력), P-7(연결 끊김 뒤 처리)은 2026-12-02에 정해져 §3의 D18, D19, D20, D22로 옮겼다. 번호는 다시 쓰지 않는다.
 
 | # | 항목 | 내용 | 정하는 때 |
 |---|---|---|---|
 | P-3 | Polling 주기 | 대상별 주기와, PSU Tab이 닫혀 있을 때의 범위 | Phase 2(Channel 이상 표시), Phase 5(PSU Tab) |
 | P-4 | User Mode의 Trigger Output Source | 확인 필요: 값만 보일지, Trigger Input만 고르게 할지. `v00.09.14`는 Internal뿐이다 | Phase 3 |
 | P-6 | Trigger 진단 | `AdminTrig.GetDiag`, `Get/SetSysDelay`를 System Tab에 넣을지 | Phase 6 |
-| P-7 | 연결 끊김 뒤 처리 | 예고 없이 끊겼을 때 자동으로 다시 연결할지, Connection Window로 돌아갈지 | Phase 1 |
 | P-8 | 배포 형식 | Program 하나를 배포하는 것은 정해졌다(D21). 남은 것: 단일 실행 파일(Single-file)로 묶을지, .NET Runtime을 함께 넣을지, 설치 Program을 둘지 | 첫 배포 전 |
 | P-9 | Firmware와 DLL의 확정 Version | Firmware `v00.10.00` Merge와 Protocol 문서, DLL 배포 Package가 나오면 §4.1을 고친다 | 나올 때 |
+| P-10 | User Mode의 언어 전환 | 한국어 전환을 User Mode에도 둘지, 둔다면 고른 언어를 저장할지(D17) | Admin Mode에서 써 본 뒤 |
 
 ### 10.2 확정된 항목
 
@@ -390,6 +399,21 @@ Version은 `v00.00.01`에서 시작한다. Phase 하나가 `develop` Merge 하�
 | 5 | PSU Tab | §7.4의 설정, 조회, Fault 해제, VERIFY 재실행이 동작한다 |
 | 6 | Calibration, Update, Factory, System Tab | Application과 Bootloader 상태에서 Update가 되고 §7.6의 판정이 동작한다 |
 | 7 이후 | Firmware Phase 7 ~ 10에 맞춰 Trigger Input, Sequential, Motor, Strobe | Firmware와 DLL이 나온 뒤 범위를 정한다 |
+
+### Phase 1의 구성 (범위 검토 2026-12-02, 연속 진행)
+
+| Version | 내용 | 검사 |
+|---|---|---|
+| `v00.00.02` | `.Core`: Device 계약, Model, Link 설정, Key 글자 검사, 연결 순서와 판정(§6.3), 가상 Device | 자동 |
+| `v00.00.03` | `.Transport`: DLL Wrapper(Exception 변환, Trace), Serial / UDP / TCP 열기, TCP 실패 원인 구분 | 자동 |
+| `v00.00.04` | `.Core`: Session과 통신 Worker(조작 우선, 끊김 감지), Message Log와 Protocol Log, 연결 설정 파일 | 자동 |
+| `v00.00.05` | 다국어와 화면 Style, Connection Window, Key 입력 창, Icon 3초, 거부 안내 | 자동, 수동 |
+| `v00.00.06` | Main Window 틀: Top bar, 동적 Layout, Log, 연결 끊기, Admin Mode의 언어 전환 | 자동, 수동, 장비 |
+
+- 장비 검사는 마지막 Version(`v00.00.06`)에서 한 번에 한다(`CLAUDE.md` §5.6 규칙 C). 시작 전에 개발자에게 알리고 장비 준비를 확인받는다. Phase 1은 Device에 저장하는 Command를 보내지 않는다.
+- 범위 검토의 결정: D17(언어), D22(연결 끊김), D23(지원하지 않는 영역), D24(연결 설정 저장).
+- 파일 형식: `settings.json`(D24)이 이 Phase에서 처음 생긴다.
+- Device와 DLL 동작에서 오는 한계(규칙 A): User Mode에서 Bootloader와 낮은 Version Application을 구분하지 못한다(§6.3). UDP의 끊김은 Timeout으로만 안다(§5.3). Device 검색이 없다(R5).
 
 ### 의존 관계
 
