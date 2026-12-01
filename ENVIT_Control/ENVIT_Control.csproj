@@ -1,0 +1,29 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- WPF program: views, view models and screen strings (Plan section 5.1). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Icon kept once at the repository root (Plan section 2). Used as pack://application:,,,/Assets/icon.png. -->
+    <Resource Include="..\resource\icon.png" Link="Assets\icon.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The protocol DLL is reached only through ENVIT_Control.Transport (Plan section 5.2, principle 1). -->
+    <ProjectReference Include="..\ENVIT_Control.Core\ENVIT_Control.Core.csproj" />
+    <ProjectReference Include="..\ENVIT_Control.Transport\ENVIT_Control.Transport.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ENVIT_Control.Tests" />
+  </ItemGroup>
+
+</Project>

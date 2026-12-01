@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Device contract, models, session and polling. References neither WPF nor the protocol DLL (Plan section 5.1). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ENVIT_Control.Core.Tests" />
+  </ItemGroup>
+
+</Project>

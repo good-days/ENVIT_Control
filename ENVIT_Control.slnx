@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="ENVIT_Control/ENVIT_Control.csproj" />
+  <Project Path="ENVIT_Control.Core/ENVIT_Control.Core.csproj" />
+  <Project Path="ENVIT_Control.Transport/ENVIT_Control.Transport.csproj" />
+  <Project Path="ENVIT_Control.Core.Tests/ENVIT_Control.Core.Tests.csproj" />
+  <Project Path="ENVIT_Control.Transport.Tests/ENVIT_Control.Transport.Tests.csproj" />
+  <Project Path="ENVIT_Control.Tests/ENVIT_Control.Tests.csproj" />
+</Solution>

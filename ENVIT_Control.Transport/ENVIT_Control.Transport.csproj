@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Wraps the protocol DLL behind the contract of ENVIT_Control.Core (Plan section 5.1).
+       Windows only: the protocol DLL opens the serial port with kernel32. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- C# admin full DLL of ENVIT_Protocol_DLL, kept in the repository (Plan D4, D19).
+         This is the only project of the program that references it. Version and SHA-256: ProtocolLibrary. -->
+    <Reference Include="ENVIT_Protocol_Full_CS_Admin">
+      <HintPath>..\DLL\CS\Full\ENVIT_Protocol_Full_CS_Admin.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ENVIT_Control.Core\ENVIT_Control.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ENVIT_Control.Transport.Tests" />
+  </ItemGroup>
+
+</Project>

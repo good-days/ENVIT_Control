@@ -1,0 +1,15 @@
+<Project>
+  <!-- Common settings for all projects. Version rule: CLAUDE.md section 1. -->
+  <PropertyGroup>
+    <Version>0.0.1</Version>
+    <ToolName>ENVIT_Control</ToolName>
+    <Product>ENVIT Control</Product>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="ToolName" Value="$(ToolName)" />
+  </ItemGroup>
+</Project>
