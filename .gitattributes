@@ -1,0 +1,2 @@
+# Keep the protocol DLL files byte-exact (SHA-256 is checked by ProtocolLibraryTests, Plan section 4.1).
+DLL/** -text
