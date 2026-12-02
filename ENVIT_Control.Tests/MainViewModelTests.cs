@@ -292,11 +292,33 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Empty(_dialogs.Notices);
     }
 
-    [Fact]
-    public void Configuration_IsNotUsableYet()
+    [Theory]
+    [InlineData(AccessMode.User, 1)]
+    [InlineData(AccessMode.Admin, 6)]
+    public void Configuration_AsksTheViewToShowTheWindow(AccessMode mode, int tabs)
     {
-        MainViewModel vm = Create(SimulatedDevice.Provisioned(), AccessMode.Admin, out _);
+        MainViewModel vm = Create(SimulatedDevice.Provisioned(), mode, out _);
+        int asked = 0;
+        vm.ConfigurationRequested += (_, _) => asked++;
 
+        Assert.Equal(tabs, vm.Configuration!.Tabs.Count);
+        Assert.True(vm.OpenConfigurationCommand.CanExecute(null));
+        vm.OpenConfigurationCommand.Execute(null);
+        vm.OpenConfigurationCommand.Execute(null);
+
+        Assert.Equal(2, asked);         // the view keeps one window and brings it to the front (Plan D34)
+
+        // Not while the device saves.
+        vm.IsSaving = true;
+        Assert.False(vm.OpenConfigurationCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void Configuration_InTheBootloader_IsOffUntilItsTabExists()
+    {
+        MainViewModel vm = Create(SimulatedDevice.Bootloader(), AccessMode.Admin, out _);
+
+        Assert.Null(vm.Configuration);
         Assert.False(vm.OpenConfigurationCommand.CanExecute(null));
     }
 

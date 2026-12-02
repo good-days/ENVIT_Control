@@ -170,4 +170,35 @@ Saved: network settings, PSU targets, brightness, calibration, output restore se
   <data name="Trig_Read" xml:space="preserve"><value>Read</value></data>
   <data name="Trig_ReadToolTip" xml:space="preserve"><value>Reads the present settings of this output from the device and shows them. Settings that wait for Apply are replaced.</value></data>
   <data name="Msg_Reconnected" xml:space="preserve"><value>Connected again over {0}.</value></data>
+  <data name="Cfg_TabNetwork" xml:space="preserve"><value>Network</value></data>
+  <data name="Cfg_TabCalibration" xml:space="preserve"><value>Calibration</value></data>
+  <data name="Cfg_TabUpdate" xml:space="preserve"><value>Update</value></data>
+  <data name="Cfg_TabFactory" xml:space="preserve"><value>Factory</value></data>
+  <data name="Cfg_TabPsu" xml:space="preserve"><value>PSU</value></data>
+  <data name="Cfg_TabSystem" xml:space="preserve"><value>System</value></data>
+  <data name="Net_MacSet" xml:space="preserve"><value>{0} (set)</value></data>
+  <data name="Net_MacFromId" xml:space="preserve"><value>{0} (from the device ID)</value></data>
+  <data name="Net_InUse" xml:space="preserve"><value>In use now: {0} {1}:{2}, subnet mask {3}, gateway {4}</value></data>
+  <data name="Net_GatewayNone" xml:space="preserve"><value>none</value></data>
+  <data name="Net_CableUp" xml:space="preserve"><value>Ethernet cable: connected</value></data>
+  <data name="Net_CableDown" xml:space="preserve"><value>Ethernet cable: not connected</value></data>
+  <data name="Net_NotReady" xml:space="preserve"><value>The Ethernet controller of the device is not ready.</value></data>
+  <data name="Net_LoadFailed" xml:space="preserve"><value>The network settings could not be read. Press Read to try again.</value></data>
+  <data name="Msg_NetworkRead" xml:space="preserve"><value>Network: the settings were read from the device.</value></data>
+  <data name="Msg_NetworkReadFailed" xml:space="preserve"><value>Network: the settings could not be read ({0}).</value></data>
+  <data name="Cfg_Title" xml:space="preserve"><value>Configuration</value></data>
+  <data name="Cfg_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Net_Mode" xml:space="preserve"><value>Mode</value></data>
+  <data name="Net_Address" xml:space="preserve"><value>IP address</value></data>
+  <data name="Net_SubnetMask" xml:space="preserve"><value>Subnet mask</value></data>
+  <data name="Net_Gateway" xml:space="preserve"><value>Gateway</value></data>
+  <data name="Net_Port" xml:space="preserve"><value>Port</value></data>
+  <data name="Net_Mac" xml:space="preserve"><value>MAC address</value></data>
+  <data name="Net_Pending" xml:space="preserve"><value>These settings are not in use yet. The device uses them after Apply or Save.</value></data>
+  <data name="Net_AddressToolTip" xml:space="preserve"><value>IPv4 address of the device. Not 0.0.0.0, not 127.x.x.x, below 224.0.0.0.</value></data>
+  <data name="Net_SubnetMaskToolTip" xml:space="preserve"><value>Subnet mask, /1 to /30, for example 255.255.255.0</value></data>
+  <data name="Net_GatewayToolTip" xml:space="preserve"><value>Gateway address. 0.0.0.0 means no gateway.</value></data>
+  <data name="Net_PortToolTip" xml:space="preserve"><value>Port of the device, 1 to 65535</value></data>
+  <data name="Net_ReadToolTip" xml:space="preserve"><value>Reads the network settings from the device again. Changes that wait for Apply are replaced.</value></data>
+  <data name="Net_RevertToolTip" xml:space="preserve"><value>Drops the changes that wait for Apply. Nothing is sent.</value></data>
 </root>

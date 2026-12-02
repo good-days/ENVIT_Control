@@ -151,48 +151,6 @@
             </Border>
         </DataTemplate>
 
-        <!-- A setting that waits for Apply (Plan D31): its box is marked. The Tag carries the state. -->
-        <Style x:Key="Setting.Label" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Style.Triggers>
-                <Trigger Property="Tag" Value="{x:Static vm:EditState.Edited}">
-                    <Setter Property="Foreground" Value="{StaticResource Brush.Accent}" />
-                    <Setter Property="FontWeight" Value="SemiBold" />
-                </Trigger>
-                <Trigger Property="Tag" Value="{x:Static vm:EditState.Invalid}">
-                    <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
-                    <Setter Property="FontWeight" Value="SemiBold" />
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
-        <Style x:Key="Setting.Number" TargetType="TextBox" BasedOn="{StaticResource TextBox.Number}">
-            <Setter Property="Height" Value="24" />
-            <Setter Property="MaxLength" Value="8" />
-            <Style.Triggers>
-                <Trigger Property="Tag" Value="{x:Static vm:EditState.Edited}">
-                    <Setter Property="Background" Value="{StaticResource Brush.Edited}" />
-                </Trigger>
-                <Trigger Property="Tag" Value="{x:Static vm:EditState.Invalid}">
-                    <Setter Property="Background" Value="{StaticResource Brush.Edited}" />
-                    <Setter Property="BorderBrush" Value="{StaticResource Brush.Danger}" />
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
-        <!-- A selection box that waits for Apply: a line under it. -->
-        <Style x:Key="Setting.Mark" TargetType="Border">
-            <Setter Property="BorderThickness" Value="0,0,0,2" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Style.Triggers>
-                <Trigger Property="Tag" Value="{x:Static vm:EditState.Edited}">
-                    <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
         <!-- Cells of the Trigger Output table (Plan D33): the header row and the name of an output. -->
         <Style x:Key="Table.Head" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource Brush.Header}" />

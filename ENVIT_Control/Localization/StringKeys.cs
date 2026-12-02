@@ -130,6 +130,30 @@ public static class StringKeys
     // Reconnect after changed network settings (v00.03.02). {0} = link name.
     public const string MsgReconnected = "Msg_Reconnected";
 
+    // Configuration Window (v00.03.03): names of the tabs.
+    public const string CfgTabNetwork = "Cfg_TabNetwork";
+    public const string CfgTabCalibration = "Cfg_TabCalibration";
+    public const string CfgTabUpdate = "Cfg_TabUpdate";
+    public const string CfgTabFactory = "Cfg_TabFactory";
+    public const string CfgTabPsu = "Cfg_TabPsu";
+    public const string CfgTabSystem = "Cfg_TabSystem";
+
+    // Network tab. {0} = MAC address.
+    public const string NetMacSet = "Net_MacSet";
+    public const string NetMacFromId = "Net_MacFromId";
+
+    // {0} = UDP / TCP, {1} = address, {2} = port, {3} = subnet mask, {4} = gateway.
+    public const string NetInUse = "Net_InUse";
+    public const string NetGatewayNone = "Net_GatewayNone";
+    public const string NetCableUp = "Net_CableUp";
+    public const string NetCableDown = "Net_CableDown";
+    public const string NetNotReady = "Net_NotReady";
+    public const string NetLoadFailed = "Net_LoadFailed";
+    public const string MsgNetworkRead = "Msg_NetworkRead";
+
+    // {0} = reason.
+    public const string MsgNetworkReadFailed = "Msg_NetworkReadFailed";
+
     /// <summary>Keys bound in XAML with {l:Tr ...}.</summary>
     public static IReadOnlyList<string> XamlOnly { get; } =
     [
@@ -145,5 +169,6 @@ public static class StringKeys
         "Trig_Hz", "Trig_FrequencyToolTip", "Trig_FrequencyApplyToolTip", "Trig_ActualToolTip",
         "Trig_Output", "Trig_OnOff",
         "Trig_Read", "Trig_ReadToolTip",
+        "Cfg_Title", "Cfg_Close", "Net_Mode", "Net_Address", "Net_SubnetMask", "Net_Gateway", "Net_Port", "Net_Mac", "Net_Pending", "Net_AddressToolTip", "Net_SubnetMaskToolTip", "Net_GatewayToolTip", "Net_PortToolTip", "Net_ReadToolTip", "Net_RevertToolTip",
     ];
 }

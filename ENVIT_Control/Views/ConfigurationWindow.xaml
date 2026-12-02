@@ -1,0 +1,118 @@
+<Window x:Class="ENVIT_Control.Views.ConfigurationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:ENVIT_Control.Localization"
+        xmlns:vm="clr-namespace:ENVIT_Control.ViewModels"
+        Title="{l:Tr Cfg_Title}"
+        Icon="/ENVIT_Control;component/Assets/icon.png"
+        Style="{StaticResource Window.Base}"
+        Width="560" Height="470" MinWidth="500" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <!-- Configuration Window (Plan section 7.3, UI draft slide 4). Used together with the Main Window (D34). Every
+         tab the mode shows has its name; a tab that is not built yet cannot be opened (D12, D35). -->
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <Style x:Key="Form.Label" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,12,0" />
+        </Style>
+
+        <!-- Network tab: the settings in the RAM of the device. A field that waits for Apply is marked; the buttons
+             of the tab are Apply, Save, Read, Revert and Close (D36). -->
+        <DataTemplate DataType="{x:Type vm:NetworkTabViewModel}">
+            <DockPanel Margin="16,14">
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+                    <Button Style="{StaticResource Button.Base}" Content="{l:Tr Trig_Read}" ToolTip="{l:Tr Net_ReadToolTip}"
+                            Command="{Binding ReadCommand}" MinWidth="76" Margin="6,0,0,0" />
+                    <Button Style="{StaticResource Button.Base}" Content="{l:Tr Trig_Revert}" ToolTip="{l:Tr Net_RevertToolTip}"
+                            Command="{Binding RevertCommand}" MinWidth="76" Margin="6,0,0,0" />
+                    <Button Style="{StaticResource Button.Base}" Content="{l:Tr Cfg_Close}" MinWidth="76" Margin="6,0,0,0"
+                            Command="{Binding DataContext.CloseCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                </StackPanel>
+
+                <!-- What the device uses at this moment, and whether the settings above wait for Apply. -->
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+                    <TextBlock Text="{Binding LoadError}" Foreground="{StaticResource Brush.Danger}" TextWrapping="Wrap" Margin="0,0,0,6"
+                               Visibility="{Binding HasLoadError, Converter={StaticResource BoolToVisibility}}" />
+                    <Border Background="{StaticResource Brush.Edited}" BorderBrush="{StaticResource Brush.Warning}" BorderThickness="1"
+                            Padding="8,5" Margin="0,0,0,6"
+                            Visibility="{Binding IsPending, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{l:Tr Net_Pending}" TextWrapping="Wrap" />
+                    </Border>
+                    <TextBlock Text="{Binding InUseText}" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding CableText}" Foreground="{StaticResource Brush.TextMuted}" Margin="0,3,0,0" />
+                </StackPanel>
+
+                <Grid IsEnabled="{Binding CanEdit}" VerticalAlignment="Top" HorizontalAlignment="Left">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MinWidth="110" />
+                        <ColumnDefinition Width="200" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Text="{l:Tr Net_Mode}" Style="{StaticResource Form.Label}" />
+                    <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource Setting.Mark}" Tag="{Binding ModeState}"
+                            HorizontalAlignment="Left" Margin="0,0,0,6">
+                        <ComboBox ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" DisplayMemberPath="Label" Width="90" Height="24" />
+                    </Border>
+
+                    <TextBlock Grid.Row="1" Text="{l:Tr Net_Address}" Style="{StaticResource Form.Label}" />
+                    <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource Setting.Number}" Tag="{Binding AddressState}" MaxLength="15"
+                             Margin="0,0,0,8" ToolTip="{l:Tr Net_AddressToolTip}"
+                             Text="{Binding AddressText, UpdateSourceTrigger=PropertyChanged}"
+                             PreviewTextInput="OnAddressInput" GotKeyboardFocus="OnFieldFocus" />
+
+                    <TextBlock Grid.Row="2" Text="{l:Tr Net_SubnetMask}" Style="{StaticResource Form.Label}" />
+                    <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Setting.Number}" Tag="{Binding SubnetMaskState}" MaxLength="15"
+                             Margin="0,0,0,8" ToolTip="{l:Tr Net_SubnetMaskToolTip}"
+                             Text="{Binding SubnetMaskText, UpdateSourceTrigger=PropertyChanged}"
+                             PreviewTextInput="OnAddressInput" GotKeyboardFocus="OnFieldFocus" />
+
+                    <TextBlock Grid.Row="3" Text="{l:Tr Net_Gateway}" Style="{StaticResource Form.Label}" />
+                    <TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource Setting.Number}" Tag="{Binding GatewayState}" MaxLength="15"
+                             Margin="0,0,0,8" ToolTip="{l:Tr Net_GatewayToolTip}"
+                             Text="{Binding GatewayText, UpdateSourceTrigger=PropertyChanged}"
+                             PreviewTextInput="OnAddressInput" GotKeyboardFocus="OnFieldFocus" />
+
+                    <TextBlock Grid.Row="4" Text="{l:Tr Net_Port}" Style="{StaticResource Form.Label}" />
+                    <TextBox Grid.Row="4" Grid.Column="1" Style="{StaticResource Setting.Number}" Tag="{Binding PortState}" MaxLength="5"
+                             Width="90" HorizontalAlignment="Left" Margin="0,0,0,8" ToolTip="{l:Tr Net_PortToolTip}"
+                             Text="{Binding PortText, UpdateSourceTrigger=PropertyChanged}"
+                             PreviewTextInput="OnNumberInput" GotKeyboardFocus="OnFieldFocus" />
+
+                    <!-- Read only (Plan section 7.3). -->
+                    <TextBlock Grid.Row="5" Text="{l:Tr Net_Mac}" Style="{StaticResource Form.Label}" />
+                    <TextBlock Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding MacText}" VerticalAlignment="Center" Margin="0,4,0,0" />
+                </Grid>
+            </DockPanel>
+        </DataTemplate>
+    </Window.Resources>
+
+    <TabControl x:Name="Tabs" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}" Margin="10"
+                Background="{StaticResource Brush.Card}">
+        <TabControl.ItemContainerStyle>
+            <Style TargetType="TabItem">
+                <Setter Property="IsEnabled" Value="{Binding IsAvailable}" />
+                <Setter Property="Padding" Value="12,5" />
+            </Style>
+        </TabControl.ItemContainerStyle>
+        <TabControl.ItemTemplate>
+            <DataTemplate>
+                <TextBlock Text="{Binding Header}" />
+            </DataTemplate>
+        </TabControl.ItemTemplate>
+        <TabControl.ContentTemplate>
+            <DataTemplate>
+                <ContentControl Content="{Binding Content}" Focusable="False" />
+            </DataTemplate>
+        </TabControl.ContentTemplate>
+    </TabControl>
+</Window>

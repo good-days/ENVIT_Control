@@ -102,6 +102,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             {
                 TriggerOutput = new TriggerOutputViewModel(session, post, AddMessage);
             }
+
+            Configuration = new ConfigurationViewModel(session, post, AddMessage);
         }
     }
 
@@ -160,6 +162,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// bootloader state and for a device without Trigger Output.</summary>
     public InternalTriggerViewModel? InternalTrigger { get; }
 
+    /// <summary>Configuration Window (Plan section 7.3). Null in the bootloader state: its Update tab comes with
+    /// Phase 6, and until then the Configuration button is off there.</summary>
+    public ConfigurationViewModel? Configuration { get; }
+
+    /// <summary>Raised when the Configuration Window should be shown. The view opens it once and brings it to the
+    /// front after that; it is used together with the Main Window (Plan D34).</summary>
+    public event EventHandler? ConfigurationRequested;
+
     public ObservableCollection<MessageLine> Messages { get; } = [];
 
     public ObservableCollection<ProtocolLine> ProtocolLines { get; } = [];
@@ -199,7 +209,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>True while the device saves its user data: the window does not take other input (Plan section 4.4).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsIdle))]
-    [NotifyCanExecuteChangedFor(nameof(DataSaveCommand), nameof(DisconnectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DataSaveCommand), nameof(DisconnectCommand), nameof(OpenConfigurationCommand))]
     private bool _isSaving;
 
     public bool IsIdle => !IsSaving;
@@ -239,13 +249,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    // The Configuration Window comes with Phase 4 (Plan section 11): shown, not usable yet.
-    [RelayCommand(CanExecute = nameof(NotYet))]
-    private static void OpenConfiguration()
-    {
-    }
+    private bool CanOpenConfiguration => Configuration?.HasAvailableTab == true && !IsSaving;
 
-    private static bool NotYet() => false;
+    /// <summary>Configuration button of the top bar: shows the Configuration Window.</summary>
+    [RelayCommand(CanExecute = nameof(CanOpenConfiguration))]
+    private void OpenConfiguration() => ConfigurationRequested?.Invoke(this, EventArgs.Empty);
 
     public void Dispose()
     {
@@ -258,6 +266,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Continuous?.Dispose();
         TriggerOutput?.Dispose();
         InternalTrigger?.Dispose();
+        Configuration?.Dispose();
         _loc.PropertyChanged -= OnLanguageChanged;
         _session.OperationModeChanged -= OnOperationModeChanged;
         _session.LinkLost -= OnLinkLost;

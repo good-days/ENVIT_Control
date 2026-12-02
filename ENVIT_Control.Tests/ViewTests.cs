@@ -399,6 +399,113 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
             "MainWindow_Saving");
     }
 
+    // ---- Configuration Window and its Network tab (Plan section 7.3, D34 to D36; Instruction v00.03.03) ----
+
+    [Theory]
+    [InlineData(AccessMode.User, 1)]
+    [InlineData(AccessMode.Admin, 6)]
+    public void ConfigurationWindow_ShowsTheTabsOfTheModeAndTheNetworkSettings(AccessMode mode, int tabs)
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.NetworkInRam = new NetworkSettings(
+            EthernetProtocol.Tcp, 2000, System.Net.IPAddress.Parse("192.168.0.100"), System.Net.IPAddress.Parse("255.255.255.0"),
+            System.Net.IPAddress.Any);                                  // set before and not applied: TCP, port 2000
+        MainViewModel viewModel = Session(device, mode, onUiThread: true);
+
+        _host.Show(
+            () => new ConfigurationWindow(viewModel.Configuration!),
+            window =>
+            {
+                var view = (ConfigurationWindow)window;
+                Assert.Equal("Configuration", view.Title);
+                for (int i = 0; i < 500 && viewModel.Configuration!.Network!.IsBusy; i++)
+                {
+                    WpfHost.Settle();
+                    Thread.Sleep(10);
+                }
+
+                WpfHost.Settle();
+                Assert.True(viewModel.Configuration!.Network!.IsLoaded);
+
+                // Every tab of the mode has its name; only the ones that are built can be opened (Plan D35).
+                List<TabItem> items = [.. Enumerable.Range(0, view.Tabs.Items.Count)
+                    .Select(i => (TabItem)view.Tabs.ItemContainerGenerator.ContainerFromIndex(i))];
+                Assert.Equal(tabs, items.Count);
+                Assert.True(items[0].IsEnabled);
+                Assert.True(items[0].IsSelected);
+                Assert.All(items.Skip(1), item => Assert.False(item.IsEnabled));
+                Assert.Equal("Network", Descendants<TextBlock>(items[0]).First().Text);
+
+                // The fields of the Network tab with the settings in the RAM of the device.
+                List<TextBox> boxes = [.. Descendants<TextBox>(view.Tabs)];
+                Assert.Equal(["192.168.0.100", "255.255.255.0", "0.0.0.0", "2000"], boxes.Select(b => b.Text));
+                Assert.Equal("TCP", ((dynamic)Descendants<ComboBox>(view.Tabs).Single().SelectedItem).Label as string);
+                List<string> texts = [.. Descendants<TextBlock>(view.Tabs).Where(t => t.IsVisible).Select(t => t.Text)];
+                Assert.Contains("02-00-00-51-4D-01 (from the device ID)", texts);
+                Assert.Contains("In use now: UDP 192.168.0.100:1000, subnet mask 255.255.255.0, gateway none", texts);
+                Assert.Contains("These settings are not in use yet. The device uses them after Apply or Save.", texts);
+                Assert.Contains("Ethernet cable: connected", texts);
+                Assert.All(boxes, b => Assert.Equal(EditState.Same, b.Tag));
+
+                // Typing marks the field; a value the device would reject shows at once. Nothing is sent.
+                int calls = device.Calls.Count;
+                boxes[0].Text = "192.168.0.101";
+                boxes[1].Text = "255.0.255.0";
+                WpfHost.Settle();
+                Assert.Equal([EditState.Edited, EditState.Invalid, EditState.Same, EditState.Same], boxes.Select(b => b.Tag));
+                Assert.Same(view.FindResource("Brush.Edited"), boxes[0].Background);
+                Assert.Same(view.FindResource("Brush.Danger"), boxes[1].BorderBrush);
+                List<Button> buttons = [.. Descendants<Button>(view.Tabs).Where(b => b.IsVisible)];
+                Assert.Equal(["Read", "Revert", "Close"], buttons.Select(b => b.Content as string));
+                Assert.All(buttons, b => Assert.True(b.IsEnabled));
+                Assert.Equal(calls, device.Calls.Count);
+            },
+            "ConfigurationWindow_" + mode);
+    }
+
+    [Fact]
+    public void MainWindow_ConfigurationButton_OpensOneWindowThatClosesWithIt()
+    {
+        MainViewModel viewModel = Session(SimulatedDevice.Provisioned(), AccessMode.User, onUiThread: true);
+        ConfigurationWindow? first = null;
+        bool closedWithMain = false;
+
+        _host.Show(
+            () => new MainWindow(viewModel),
+            window =>
+            {
+                var view = (MainWindow)window;
+                Assert.Null(view.ConfigurationWindow);
+
+                viewModel.OpenConfigurationCommand.Execute(null);
+                WpfHost.Settle();
+                first = view.ConfigurationWindow;
+                Assert.NotNull(first);
+                Assert.Same(view, first.Owner);         // in front of the Main Window, used together with it (Plan D34)
+                Assert.True(first.IsVisible);
+                Assert.True(view.IsEnabled);
+                first.Closed += (_, _) => closedWithMain = true;
+
+                // Asked again: the same window.
+                viewModel.OpenConfigurationCommand.Execute(null);
+                WpfHost.Settle();
+                Assert.Same(first, view.ConfigurationWindow);
+
+                // The Close button of the tab closes it; the next request opens a new one.
+                viewModel.Configuration!.CloseCommand.Execute(null);
+                WpfHost.Settle();
+                Assert.Null(view.ConfigurationWindow);
+                closedWithMain = false;
+                viewModel.OpenConfigurationCommand.Execute(null);
+                WpfHost.Settle();
+                Assert.NotSame(first, view.ConfigurationWindow);
+                view.ConfigurationWindow!.Closed += (_, _) => closedWithMain = true;
+            },
+            "MainWindow_WithConfiguration");
+
+        Assert.True(closedWithMain);        // an owned window goes with its owner
+    }
+
     // ---- internal trigger of the Trigger header (Plan D10, Instruction v00.02.04) ----
 
     [Theory]
