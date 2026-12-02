@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <!-- Connection Window -->
+  <data name="Conn_Serial" xml:space="preserve"><value>Serial</value></data>
+  <data name="Conn_Ethernet" xml:space="preserve"><value>Ethernet</value></data>
+  <data name="Conn_Udp" xml:space="preserve"><value>UDP</value></data>
+  <data name="Conn_Tcp" xml:space="preserve"><value>TCP</value></data>
+  <data name="Conn_RefreshToolTip" xml:space="preserve"><value>Refresh the port list</value></data>
+  <data name="Conn_Connect" xml:space="preserve"><value>Connect</value></data>
+  <data name="Conn_Status_Idle" xml:space="preserve"><value>Ready</value></data>
+  <data name="Conn_Status_Connecting" xml:space="preserve"><value>Connecting to {0}...</value></data>
+  <data name="Conn_Status_Connected" xml:space="preserve"><value>Connected to {0}.</value></data>
+  <data name="Conn_Status_Refused" xml:space="preserve"><value>Connection refused.</value></data>
+  <data name="Conn_Invalid_NoPort" xml:space="preserve"><value>Select a serial port.</value></data>
+  <data name="Conn_Invalid_Address" xml:space="preserve"><value>Enter 0 to 255 in each part of the IP address.</value></data>
+  <data name="Conn_Invalid_Port" xml:space="preserve"><value>Enter a port of 1 to 65535.</value></data>
+  <data name="Conn_Fail_PortNotFound" xml:space="preserve"><value>{0}: the port could not be opened.</value></data>
+  <data name="Conn_Fail_PortInUse" xml:space="preserve"><value>{0}: the port is in use by another program.</value></data>
+  <data name="Conn_Fail_TcpRefused" xml:space="preserve"><value>{0}: refused. Another program may be connected to the device.</value></data>
+  <data name="Conn_Fail_TcpTimedOut" xml:space="preserve"><value>{0}: no answer. Check the address, the port and the TCP mode of the device.</value></data>
+  <data name="Conn_Fail_Unreachable" xml:space="preserve"><value>{0}: the address cannot be reached. Check the network.</value></data>
+  <data name="Conn_Fail_Other" xml:space="preserve"><value>{0}: the link could not be opened.</value></data>
+  <data name="Conn_Fail_NoResponse" xml:space="preserve"><value>{0}: the device did not answer.</value></data>
+  <data name="Conn_Fail_Communication" xml:space="preserve"><value>{0}: communication failed ({1}).</value></data>
+  <data name="Conn_Refused_Title" xml:space="preserve"><value>Connection refused</value></data>
+  <data name="Conn_Refused_NotProvisioned" xml:space="preserve"><value>This model is not supported.
+Please contact the manufacturer.</value></data>
+  <data name="Conn_Refused_UnsupportedFirmware" xml:space="preserve"><value>This device cannot be used with this program.
+Please contact the manufacturer.</value></data>
+  <data name="Conn_Refused_FirmwareTooOld" xml:space="preserve"><value>The firmware of the device ({0}) is too old.
+{1} or later is needed.</value></data>
+  <data name="Conn_Refused_WrongKey" xml:space="preserve"><value>The device did not accept the key.
+A device in recovery mode accepts the master key only.</value></data>
+  <!-- Key dialog -->
+  <data name="Key_Title" xml:space="preserve"><value>Admin Mode</value></data>
+  <data name="Key_Message" xml:space="preserve"><value>Enter the key to connect in Admin Mode.</value></data>
+  <data name="Key_Connect" xml:space="preserve"><value>Connect</value></data>
+  <data name="Key_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Key_Invalid" xml:space="preserve"><value>The key must be 4 to 32 characters.</value></data>
+</root>

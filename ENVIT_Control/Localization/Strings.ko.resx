@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <!-- Connection Window -->
+  <data name="Conn_Serial" xml:space="preserve"><value>Serial</value></data>
+  <data name="Conn_Ethernet" xml:space="preserve"><value>Ethernet</value></data>
+  <data name="Conn_Udp" xml:space="preserve"><value>UDP</value></data>
+  <data name="Conn_Tcp" xml:space="preserve"><value>TCP</value></data>
+  <data name="Conn_RefreshToolTip" xml:space="preserve"><value>Port 목록 새로 고침</value></data>
+  <data name="Conn_Connect" xml:space="preserve"><value>연결</value></data>
+  <data name="Conn_Status_Idle" xml:space="preserve"><value>대기 중</value></data>
+  <data name="Conn_Status_Connecting" xml:space="preserve"><value>{0}에 연결 중...</value></data>
+  <data name="Conn_Status_Connected" xml:space="preserve"><value>{0}에 연결되었습니다.</value></data>
+  <data name="Conn_Status_Refused" xml:space="preserve"><value>연결이 거부되었습니다.</value></data>
+  <data name="Conn_Invalid_NoPort" xml:space="preserve"><value>Serial Port를 선택하십시오.</value></data>
+  <data name="Conn_Invalid_Address" xml:space="preserve"><value>IP 주소의 각 칸에 0 ~ 255를 입력하십시오.</value></data>
+  <data name="Conn_Invalid_Port" xml:space="preserve"><value>Port에 1 ~ 65535를 입력하십시오.</value></data>
+  <data name="Conn_Fail_PortNotFound" xml:space="preserve"><value>{0}: Port를 열 수 없습니다.</value></data>
+  <data name="Conn_Fail_PortInUse" xml:space="preserve"><value>{0}: 다른 Program이 Port를 사용 중입니다.</value></data>
+  <data name="Conn_Fail_TcpRefused" xml:space="preserve"><value>{0}: 거부되었습니다. 다른 Program이 Device에 연결 중일 수 있습니다.</value></data>
+  <data name="Conn_Fail_TcpTimedOut" xml:space="preserve"><value>{0}: 응답이 없습니다. 주소와 Port, Device의 TCP Mode를 확인하십시오.</value></data>
+  <data name="Conn_Fail_Unreachable" xml:space="preserve"><value>{0}: 주소에 닿을 수 없습니다. Network를 확인하십시오.</value></data>
+  <data name="Conn_Fail_Other" xml:space="preserve"><value>{0}: Link를 열 수 없습니다.</value></data>
+  <data name="Conn_Fail_NoResponse" xml:space="preserve"><value>{0}: Device가 응답하지 않습니다.</value></data>
+  <data name="Conn_Fail_Communication" xml:space="preserve"><value>{0}: 통신에 실패했습니다({1}).</value></data>
+  <data name="Conn_Refused_Title" xml:space="preserve"><value>연결 거부</value></data>
+  <data name="Conn_Refused_NotProvisioned" xml:space="preserve"><value>지원되지 않는 모델입니다.
+제조사에 문의하십시오.</value></data>
+  <data name="Conn_Refused_UnsupportedFirmware" xml:space="preserve"><value>이 Device는 이 Program에서 사용할 수 없습니다.
+제조사에 문의하십시오.</value></data>
+  <data name="Conn_Refused_FirmwareTooOld" xml:space="preserve"><value>Device의 Firmware({0})가 낮습니다.
+{1} 이상이 필요합니다.</value></data>
+  <data name="Conn_Refused_WrongKey" xml:space="preserve"><value>Device가 Key를 받아들이지 않았습니다.
+Recovery 상태의 Device는 Master Key만 받습니다.</value></data>
+  <!-- Key dialog -->
+  <data name="Key_Title" xml:space="preserve"><value>Admin Mode</value></data>
+  <data name="Key_Message" xml:space="preserve"><value>Admin Mode로 연결할 Key를 입력하십시오.</value></data>
+  <data name="Key_Connect" xml:space="preserve"><value>연결</value></data>
+  <data name="Key_Cancel" xml:space="preserve"><value>취소</value></data>
+  <data name="Key_Invalid" xml:space="preserve"><value>Key는 4 ~ 32자여야 합니다.</value></data>
+</root>
