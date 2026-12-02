@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Protocol DLL checks. Transport tests are added from Phase 1 (Plan section 5.1). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The tests use the DLL types directly. A test project is not part of the program (Plan section 5.2, principle 1). -->
+    <Reference Include="ENVIT_Protocol_Full_CS_Admin">
+      <HintPath>..\DLL\CS\Full\ENVIT_Protocol_Full_CS_Admin.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ENVIT_Control.Core\ENVIT_Control.Core.csproj" />
+    <ProjectReference Include="..\ENVIT_Control.Transport\ENVIT_Control.Transport.csproj" />
+  </ItemGroup>
+
+</Project>

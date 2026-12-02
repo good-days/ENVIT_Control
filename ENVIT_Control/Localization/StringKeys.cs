@@ -1,0 +1,75 @@
+namespace ENVIT_Control.Localization;
+
+/// <summary>
+/// Keys of Strings.resx used from C#. Keys used only in XAML are listed in <see cref="XamlOnly"/> so that the test
+/// of the resource files covers them too.
+/// </summary>
+public static class StringKeys
+{
+    // Connection Window: status bar.
+    public const string ConnStatusIdle = "Conn_Status_Idle";
+    public const string ConnStatusConnecting = "Conn_Status_Connecting";
+    public const string ConnStatusConnected = "Conn_Status_Connected";
+    public const string ConnStatusRefused = "Conn_Status_Refused";
+
+    // Connection Window: input checks.
+    public const string ConnInvalidNoPort = "Conn_Invalid_NoPort";
+    public const string ConnInvalidAddress = "Conn_Invalid_Address";
+    public const string ConnInvalidPort = "Conn_Invalid_Port";
+
+    // Connection Window: failures. {0} = link name.
+    public const string ConnFailPortNotFound = "Conn_Fail_PortNotFound";
+    public const string ConnFailPortInUse = "Conn_Fail_PortInUse";
+    public const string ConnFailTcpRefused = "Conn_Fail_TcpRefused";
+    public const string ConnFailTcpTimedOut = "Conn_Fail_TcpTimedOut";
+    public const string ConnFailUnreachable = "Conn_Fail_Unreachable";
+    public const string ConnFailOther = "Conn_Fail_Other";
+    public const string ConnFailNoResponse = "Conn_Fail_NoResponse";
+    public const string ConnFailCommunication = "Conn_Fail_Communication";
+
+    // Connection Window: refusals (Plan section 6.3).
+    public const string ConnRefusedTitle = "Conn_Refused_Title";
+    public const string ConnRefusedNotProvisioned = "Conn_Refused_NotProvisioned";
+    public const string ConnRefusedUnsupportedFirmware = "Conn_Refused_UnsupportedFirmware";
+    public const string ConnRefusedFirmwareTooOld = "Conn_Refused_FirmwareTooOld";
+    public const string ConnRefusedWrongKey = "Conn_Refused_WrongKey";
+
+    // Key dialog.
+    public const string KeyInvalid = "Key_Invalid";
+
+    // Main Window: texts made in C#.
+    public const string MainModeUser = "Main_ModeUser";
+    public const string MainModeAdmin = "Main_ModeAdmin";
+    public const string MainBootloader = "Main_Bootloader";
+    public const string MainDeviceTitle = "Main_DeviceTitle";
+    public const string MainLedControl = "Main_LedControl";
+    public const string MainContinuous = "Main_Continuous";
+    public const string MainStrobe = "Main_Strobe";
+    public const string MainSequential = "Main_Sequential";
+    public const string MainNotSupported = "Main_NotSupported";
+    public const string MainNotAvailableInRecovery = "Main_NotAvailableInRecovery";
+    public const string MainChannelIn = "Main_ChannelIn";
+    public const string MainChannelOut = "Main_ChannelOut";
+    public const string MainChannelLed = "Main_ChannelLed";
+    public const string MainLinkLostTitle = "Main_LinkLostTitle";
+
+    // Message Log lines.
+    public const string MsgConnected = "Msg_Connected";
+    public const string MsgDevice = "Msg_Device";
+    public const string MsgChannels = "Msg_Channels";
+    public const string MsgBootloader = "Msg_Bootloader";
+    public const string MsgProtocol = "Msg_Protocol";
+    public const string MsgModeChanged = "Msg_ModeChanged";
+    public const string MsgLinkLost = "Msg_LinkLost";
+
+    /// <summary>Keys bound in XAML with {l:Tr ...}.</summary>
+    public static IReadOnlyList<string> XamlOnly { get; } =
+    [
+        "Conn_Serial", "Conn_Ethernet", "Conn_Udp", "Conn_Tcp", "Conn_RefreshToolTip", "Conn_Connect",
+        "Key_Title", "Key_Message", "Key_Connect", "Key_Cancel",
+        "Main_DataSave", "Main_Configuration", "Main_Disconnect", "Main_LangKorean", "Main_LangToolTip", "Main_RecoveryBanner",
+        "Main_Trigger", "Main_InternalTrigger", "Main_TriggerInput", "Main_TriggerOutput",
+        "Main_Continuous", "Main_Strobe", "Main_Sequential",
+        "Main_Log", "Main_LogToggleToolTip", "Main_MessageLog", "Main_ProtocolLog",
+    ];
+}
