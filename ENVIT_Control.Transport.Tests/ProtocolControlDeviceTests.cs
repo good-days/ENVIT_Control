@@ -18,7 +18,7 @@ public class ProtocolControlDeviceTests
     {
         (ProtocolControlDevice device, VirtualDevice board) = Create();
 
-        Assert.Equal(new Version(0, 9, 14), device.GetVersion());
+        Assert.Equal(new Version(0, 9, 15), device.GetVersion());
         Assert.Equal("VIRTUAL", device.LinkName);
         Assert.Equal([(byte)0xF0], board.Commands);
         Assert.Equal(VirtualDevice.Enq, board.Requests[0].Lead);
@@ -175,7 +175,7 @@ public class ProtocolControlDeviceTests
 
         Assert.Equal([DeviceTraceKind.Sent, DeviceTraceKind.Received], traces.Select(t => t.Kind));
         Assert.Equal(VirtualDevice.BuildFrame(VirtualDevice.Enq, 0xF0, []), traces[0].Data);
-        Assert.Equal(VirtualDevice.BuildFrame(VirtualDevice.Ack, 0xF0, [0, 9, 14]), traces[1].Data);
+        Assert.Equal(VirtualDevice.BuildFrame(VirtualDevice.Ack, 0xF0, [0, 9, 15]), traces[1].Data);
     }
 
     [Fact]

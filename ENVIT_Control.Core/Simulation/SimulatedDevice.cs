@@ -18,6 +18,7 @@ public sealed class SimulatedDevice : IControlDevice
     public const byte CommandBrightness = 0xCC;
     public const byte CommandOutput = 0xCD;
     public const byte CommandOutputMask = 0x99;
+    public const byte CommandOutputState = 0x9B;
     public const byte CommandPsuState = 0x97;
     public const byte CommandSave = 0xFF;
 
@@ -34,7 +35,7 @@ public sealed class SimulatedDevice : IControlDevice
     /// <summary>"PSU_MAIN_APP" or "PSU_MAIN_BL".</summary>
     public string FirmwareName { get; set; } = FirmwareNames.Application;
 
-    public Version FirmwareVersion { get; set; } = new(0, 9, 14);
+    public Version FirmwareVersion { get; set; } = new(0, 9, 15);
 
     public DeviceInfo Info { get; set; } = DefaultInfo;
 
@@ -109,6 +110,10 @@ public sealed class SimulatedDevice : IControlDevice
 
     /// <summary>A device in the bootloader (recovery mode).</summary>
     public static SimulatedDevice Bootloader() => new() { FirmwareName = FirmwareNames.Bootloader, FirmwareVersion = new(0, 3, 6) };
+
+    /// <summary>The application v00.09.14: it knows the device information, and its output state has the old
+    /// length the protocol DLL does not read.</summary>
+    public static SimulatedDevice Application0914() => new() { FirmwareVersion = new(0, 9, 14), SwitchesOffDarkChannels = false };
 
     /// <summary>An application older than v00.09.14.</summary>
     public static SimulatedDevice OldApplication() => new() { FirmwareVersion = new(0, 9, 13), SupportsDeviceInfo = false };
@@ -206,7 +211,7 @@ public sealed class SimulatedDevice : IControlDevice
 
     /// <summary>True: firmware v00.09.15 and later, a channel with brightness 0 stays off while it is requested on.
     /// False: firmware v00.09.14.</summary>
-    public bool SwitchesOffDarkChannels { get; set; }
+    public bool SwitchesOffDarkChannels { get; set; } = true;
 
     /// <summary>Usable channels. Null: every LED channel of the device.</summary>
     public uint? UsableChannels { get; set; }
@@ -327,6 +332,33 @@ public sealed class SimulatedDevice : IControlDevice
         Enter(nameof(GetOutputMask), CommandOutputMask);
         RejectInBootloader(CommandOutputMask);
         return Leave(CommandOutputMask, new OutputMask(OutputsRequested, OutputsOn));
+    }
+
+    /// <summary>Channels with a write that has not ended yet.</summary>
+    public uint PendingChannels { get; set; }
+
+    /// <summary>Channels whose module reports a warning.</summary>
+    public uint WarningChannels { get; set; }
+
+    /// <summary>Last write error per channel. A channel that is not listed has none.</summary>
+    public Dictionary<int, OutputError> WriteErrors { get; } = [];
+
+    public OutputState GetOutputState()
+    {
+        Enter(nameof(GetOutputState), CommandOutputState);
+        RejectInBootloader(CommandOutputState);
+        var errors = new OutputError[32];
+        uint errorMask = 0;
+        foreach ((int channel, OutputError error) in WriteErrors)
+        {
+            errors[channel] = error;
+            if (error != OutputError.None)
+            {
+                errorMask |= 1u << channel;
+            }
+        }
+
+        return Leave(CommandOutputState, new OutputState(OutputsRequested, OutputsOn, PendingChannels, errorMask, WarningChannels, errors));
     }
 
     public PsuState GetPsuState()

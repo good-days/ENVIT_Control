@@ -108,6 +108,44 @@ public class ProtocolStateCommandTests
     }
 
     [Fact]
+    public void GetOutputState_ConvertsTheFields()
+    {
+        (ProtocolControlDevice device, VirtualDevice board) = Create();
+        board.OnRequested = 0b0111;
+        board.OnActualOverride = 0b0011;
+        board.Pending = 0b0100;
+        board.Warn = 0x80000002;
+        board.WriteErrors[3] = 3;       // readback
+        board.WriteErrors[31] = 7;      // CML
+
+        OutputState state = device.GetOutputState();
+
+        Assert.Equal(0b0111u, state.Requested);
+        Assert.Equal(0b0011u, state.Actual);
+        Assert.Equal(0b0100u, state.Pending);
+        Assert.Equal(0x80000008u, state.Error);
+        Assert.Equal(0x80000002u, state.Warning);
+        Assert.Equal(32, state.Errors.Count);
+        Assert.Equal(OutputError.Readback, state.ErrorOf(3));
+        Assert.Equal(OutputError.Cml, state.ErrorOf(31));
+        Assert.Equal(OutputError.None, state.ErrorOf(0));
+        Assert.Equal([(byte)0x9B], board.Commands);
+    }
+
+    [Fact]
+    public void GetOutputState_OfFirmware0914_CannotBeRead()
+    {
+        // 48 bytes without the warning mask: the DLL 0.10.2 reads 52 bytes only (Plan section 4.1).
+        (ProtocolControlDevice device, VirtualDevice board) = Create();
+        board.OldOutputState = true;
+
+        var ex = Assert.Throws<DeviceException>(() => device.GetOutputState());
+
+        Assert.Equal(DeviceFailure.Response, ex.Failure);
+        Assert.Equal(0x9B, ex.Command);
+    }
+
+    [Fact]
     public void GetPsuState_ConvertsTheFields()
     {
         (ProtocolControlDevice device, VirtualDevice board) = Create();

@@ -83,13 +83,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _session.ProtocolLog.Added += OnProtocolLogAdded;
         }
 
-        // The Continuous area exists for an application; in the bootloader there is nothing to control.
+        WriteConnectionMessages();
+
+        // The Continuous area exists for an application; in the bootloader there is nothing to control. It writes
+        // what is not normal at connection to the log, after the lines of the connection.
         if (!IsBootloader && info is not null)
         {
             Continuous = new ContinuousViewModel(session, post, AddMessage);
         }
-
-        WriteConnectionMessages();
     }
 
     /// <summary>Window title: product name and version (not translated).</summary>

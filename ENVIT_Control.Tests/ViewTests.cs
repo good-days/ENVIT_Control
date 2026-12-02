@@ -190,10 +190,10 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
             window =>
             {
                 var view = (MainWindow)window;
-                Assert.Equal("EVSRC-SIM4 (v00.09.14)", view.DeviceTitleText.Text);
+                Assert.Equal("EVSRC-SIM4 (v00.09.15)", view.DeviceTitleText.Text);
                 Assert.Equal("LED Control (Continuous)", view.LedHeaderText.Text);
 
-                // Firmware v00.09.14: no trigger input, Continuous only (Plan section 7.2, D23).
+                // Firmware v00.09.15: no trigger input, Continuous only (Plan section 7.2, D23).
                 Assert.False(view.TriggerInputArea.IsEnabled);
                 Assert.True(view.TriggerOutputArea.IsEnabled);
                 Assert.True(view.ContinuousArea.IsEnabled);
@@ -332,6 +332,37 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.Equal(400, viewModel.Continuous!.Channels[0].Brightness);
             },
             "MainWindow_Continuous");
+    }
+
+    [Fact]
+    public void MainWindow_Continuous_MarksTheChannelsThatAreNotNormal()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.Preset(0, 600);
+        device.OutputsRequested = 0b0001;
+        device.LostChannels = 0b0010;           // CH 2: error
+        device.WarningChannels = 0b0100;        // CH 3: warning
+        MainViewModel viewModel = Session(device, AccessMode.User);
+
+        _host.Show(
+            () => new MainWindow(viewModel),
+            window =>
+            {
+                var view = (MainWindow)window;
+                string?[] marks = [.. Enumerable.Range(0, 4).Select(i =>
+                {
+                    var row = (FrameworkElement)view.ContinuousChannels.ItemContainerGenerator.ContainerFromIndex(i);
+                    return Descendants<Border>(row).SingleOrDefault(b => b.IsVisible && b.ToolTip is string { Length: > 0 })?.ToolTip as string;
+                })];
+
+                // The mark is shown in User Mode too; it is a display only (Plan D11).
+                Assert.Null(marks[0]);
+                Assert.Equal("the PSU module does not answer", marks[1]);
+                Assert.StartsWith("the PSU module reports a warning", marks[2]);
+                Assert.Null(marks[3]);
+                viewModel.ToggleLogCommand.Execute(null);
+            },
+            "MainWindow_ChannelMarks");
     }
 
     [Fact]

@@ -31,13 +31,13 @@ internal sealed class VirtualDevice : IEnvitTransport, IDisposable
 
     // ---- what the tests set ----
 
-    public byte[] Version { get; set; } = [0, 9, 14];
+    public byte[] Version { get; set; } = [0, 9, 15];
 
     public string FirmwareName { get; set; } = "PSU_MAIN_APP";
 
     public bool IsBootloader => FirmwareName == "PSU_MAIN_BL";
 
-    /// <summary>False: an application older than v00.09.14.</summary>
+    /// <summary>False: an application older than v00.09.15.</summary>
     public bool KnowsDeviceInfo { get; set; } = true;
 
     public string ModelName { get; set; } = "EVSRC-VIRTUAL";
@@ -80,6 +80,18 @@ internal sealed class VirtualDevice : IEnvitTransport, IDisposable
 
     /// <summary>0 operable, 1 verify, 2 emergency stop, 3 bus, 4 update.</summary>
     public byte Abnormal { get; set; }
+
+    /// <summary>Channels with a write that has not ended.</summary>
+    public uint Pending { get; set; }
+
+    /// <summary>Channels with a module warning.</summary>
+    public uint Warn { get; set; }
+
+    /// <summary>Last write error per channel (0 none, 1 nack, 2 bus, 3 readback, 4 stall, 5 lost, 7 CML).</summary>
+    public byte[] WriteErrors { get; } = new byte[32];
+
+    /// <summary>True: the 48 byte output state of firmware v00.09.14.</summary>
+    public bool OldOutputState { get; set; }
 
     public int SaveCount { get; private set; }
 
@@ -293,6 +305,14 @@ internal sealed class VirtualDevice : IEnvitTransport, IDisposable
 
                 return read ? Ok(Masks(OnRequested, OnActual)) : No(0x02);
 
+            case 0x9B:
+                if (IsBootloader)
+                {
+                    return No(0x01);
+                }
+
+                return read ? Ok(OutputState()) : No(0x02);
+
             case 0x97:
                 if (IsBootloader)
                 {
@@ -442,6 +462,33 @@ internal sealed class VirtualDevice : IEnvitTransport, IDisposable
         var p = new byte[8];
         BinaryPrimitives.WriteUInt32LittleEndian(p, first);
         BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(4), second);
+        return p;
+    }
+
+    /// <summary>0x9B answer: on_req, on_act, pending, error (u32 each), err[32], and warn u32 since firmware
+    /// v00.09.15 (52 bytes). <see cref="OldOutputState"/> answers the 48 bytes of v00.09.14.</summary>
+    private byte[] OutputState()
+    {
+        var p = new byte[OldOutputState ? 48 : 52];
+        BinaryPrimitives.WriteUInt32LittleEndian(p, OnRequested);
+        BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(4), OnActual);
+        BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(8), Pending);
+        uint error = 0;
+        for (int c = 0; c < 32; c++)
+        {
+            p[16 + c] = WriteErrors[c];
+            if (WriteErrors[c] != 0)
+            {
+                error |= 1u << c;
+            }
+        }
+
+        BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(12), error);
+        if (!OldOutputState)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(48), Warn);
+        }
+
         return p;
     }
 

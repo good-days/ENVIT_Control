@@ -50,7 +50,7 @@ public sealed class MainViewModelTests : IDisposable
         MainViewModel vm = Create(SimulatedDevice.Provisioned(), AccessMode.User, out _);
 
         Assert.Equal($"ENVIT Control {ToolInfo.VersionText}", vm.Title);
-        Assert.Equal("EVSRC-SIM4 (v00.09.14)", vm.DeviceTitle);
+        Assert.Equal("EVSRC-SIM4 (v00.09.15)", vm.DeviceTitle);
         Assert.Equal("COM10", vm.LinkText);
         Assert.False(vm.IsAdmin);
         Assert.False(vm.IsBootloader);
@@ -75,7 +75,7 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Empty(vm.ProtocolLines);
         Assert.True(vm.Features.Continuous);
         Assert.True(vm.Features.TriggerOutput);
-        Assert.False(vm.Features.TriggerInput);     // v00.09.14: shown dimmed (Plan D23)
+        Assert.False(vm.Features.TriggerInput);     // v00.09.15: shown dimmed (Plan D23)
         Assert.False(vm.Features.Strobe);
         Assert.False(vm.Features.Sequential);
     }
@@ -138,13 +138,13 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Equal(
             [
                 "Connected to COM10 in User Mode.",
-                "Model EVSRC-SIM4, S/N SIM000001, firmware v00.09.14.",
+                "Model EVSRC-SIM4, S/N SIM000001, firmware v00.09.15.",
                 "LED channels 4, trigger inputs 0, trigger outputs 2, motors 0.",
             ],
             user.Messages.Select(m => m.Text));
         Assert.Equal(user.Messages[^1].Text, user.LastMessage);
         Assert.Equal("Connected to COM10 in Admin Mode.", admin.Messages[0].Text);
-        Assert.Equal("Protocol DLL 0.10.1.", admin.Messages[^1].Text);
+        Assert.Equal("Protocol DLL 0.10.2.", admin.Messages[^1].Text);
     }
 
     [Fact]

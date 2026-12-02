@@ -360,7 +360,7 @@ public sealed class ConnectionViewModelTests : IDisposable
 
         string message = Assert.Single(_dialogs.Notices).Message;
         Assert.Contains("v00.09.13", message);
-        Assert.Contains("v00.09.14 or later", message);
+        Assert.Contains("v00.09.15 or later", message);
     }
 
     [Fact]

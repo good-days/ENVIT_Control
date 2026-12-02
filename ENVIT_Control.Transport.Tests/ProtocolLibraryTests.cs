@@ -12,7 +12,7 @@ public class ProtocolLibraryTests
     public void Version_IsTheExpectedOne()
     {
         Assert.Equal(ProtocolLibrary.ExpectedVersion, ProtocolLibrary.Version);
-        Assert.Equal("0.10.1", ProtocolLibrary.VersionText);
+        Assert.Equal("0.10.2", ProtocolLibrary.VersionText);
         Assert.Equal("ENVIT_Protocol_Full_CS_Admin", ProtocolLibrary.Assembly.GetName().Name);
     }
 

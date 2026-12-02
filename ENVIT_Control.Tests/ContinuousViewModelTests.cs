@@ -240,13 +240,155 @@ public sealed class ContinuousViewModelTests : IDisposable
 
         Assert.False(vm.Channels[2].IsRequested);
         Assert.Equal(
-            ["CH 3: the output could not be switched on (not possible in the present state of the device)."], Messages());
+            [
+                "CH 3: PSU error: the PSU module does not answer.",     // told at connection (Plan D11)
+                "CH 3: the output could not be switched on (not possible in the present state of the device).",
+            ],
+            Messages());
+    }
+
+    // ---- PSU state of the channels (Plan D11, Instruction v00.01.04) ----
+
+    [Fact]
+    public void Health_NormalDevice_ShowsNoMarkAndWritesNothing()
+    {
+        ContinuousViewModel vm = Create(SimulatedDevice.Provisioned(), out _);
+
+        Assert.All(vm.Channels, c => Assert.Equal(ChannelCondition.Normal, c.Condition));
+        Assert.All(vm.Channels, c => Assert.Equal(string.Empty, c.ConditionText));
+        Assert.Empty(Messages());
+    }
+
+    [Fact]
+    public void Health_AtConnection_MarksWhatIsNotNormal()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.UsableChannels = 0b1110;                         // channel 1 has no usable module
+        device.LostChannels = 0b0010;                           // channel 2 stopped answering
+        device.WriteErrors[2] = OutputError.Readback;           // channel 3: the last write failed
+        device.WarningChannels = 0b1000;                        // channel 4: module warning
+
+        ContinuousViewModel vm = Create(device, out _);
+
+        Assert.Equal(
+            [ChannelCondition.Error, ChannelCondition.Error, ChannelCondition.Error, ChannelCondition.Warning],
+            vm.Channels.Select(c => c.Condition));
+        Assert.Equal("no usable PSU module", vm.Channels[0].ConditionText);
+        Assert.Equal("the PSU module does not answer", vm.Channels[1].ConditionText);
+        Assert.Equal("the last setting did not reach the PSU module (Readback)", vm.Channels[2].ConditionText);
+        Assert.StartsWith("the PSU module reports a warning", vm.Channels[3].ConditionText);
+        Assert.Equal(
+            [
+                "CH 1: PSU error: no usable PSU module.",
+                "CH 2: PSU error: the PSU module does not answer.",
+                "CH 3: PSU error: the last setting did not reach the PSU module (Readback).",
+                "CH 4: PSU warning: the PSU module reports a warning (temperature, output voltage or output off).",
+            ],
+            Messages());
+        lock (_log)
+        {
+            Assert.Equal(
+                [MessageLevel.Error, MessageLevel.Error, MessageLevel.Error, MessageLevel.Warning], _log.Select(m => m.Level));
+        }
+    }
+
+    [Fact]
+    public async Task Health_FollowsTheDeviceAndWritesEachChangeOnce()
+    {
+        var device = SimulatedDevice.Provisioned();
+        ContinuousViewModel vm = Create(device, out DeviceSession session, Fast);
+        session.Start();
+
+        device.WarningChannels = 0b0001;
+        await WaitFor(() => vm.Channels[0].Condition == ChannelCondition.Warning);
+        device.WarningChannels = 0;
+        device.LostChannels = 0b0001;
+        await WaitFor(() => vm.Channels[0].Condition == ChannelCondition.Error);
+        device.LostChannels = 0;
+        await WaitFor(() => vm.Channels[0].Condition == ChannelCondition.Normal);
+        await Task.Delay(60);       // more periods without a change
+
+        Assert.Equal(
+            [
+                "CH 1: PSU warning: the PSU module reports a warning (temperature, output voltage or output off).",
+                "CH 1: PSU error: the PSU module does not answer.",
+                "CH 1: PSU normal again.",
+            ],
+            Messages());
+        Assert.Equal(string.Empty, vm.Channels[0].ConditionText);
+    }
+
+    [Theory]
+    [InlineData(PsuAbnormal.EmergencyStop, "The device holds every output off: emergency stop.")]
+    [InlineData(PsuAbnormal.Verify, "The device holds every output off: the PSU verification failed.")]
+    [InlineData(PsuAbnormal.Bus, "The device holds every output off: PSU bus fault.")]
+    [InlineData(PsuAbnormal.Update, "The device holds every output off: an output could not be switched off for the firmware update.")]
+    public async Task Health_AbnormalDevice_MarksEveryChannelAndWritesOneLine(PsuAbnormal abnormal, string message)
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.LostChannels = 0b0001;
+        ContinuousViewModel vm = Create(device, out DeviceSession session, Fast);
+        session.Start();
+
+        device.Abnormal = abnormal;
+        await WaitFor(() => vm.Channels[3].Condition == ChannelCondition.Error);
+
+        Assert.All(vm.Channels, c => Assert.Equal(ChannelCondition.Error, c.Condition));
+        Assert.Equal(["CH 1: PSU error: the PSU module does not answer.", message], Messages());
+
+        device.Abnormal = PsuAbnormal.None;
+        await WaitFor(() => vm.Channels[3].Condition == ChannelCondition.Normal);
+        Assert.Equal("The device is operable again.", Messages()[^1]);
+        Assert.Equal(ChannelCondition.Error, vm.Channels[0].Condition);     // its own state is still there
+        Assert.Equal(3, Messages().Length);                                 // and is not written again
+    }
+
+    [Fact]
+    public void Health_WhileTheVerificationRuns_IsAWarningForEveryChannel()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.VerifyRunning = true;
+
+        ContinuousViewModel vm = Create(device, out _);
+
+        Assert.All(vm.Channels, c => Assert.Equal(ChannelCondition.Warning, c.Condition));
+        Assert.Equal("the PSU verification is running", vm.Channels[0].ConditionText);
+        Assert.Equal(["The PSU verification is running. Settings are not accepted until it ends."], Messages());
+    }
+
+    [Fact]
+    public void Health_DarkChannelThatIsRequestedOn_IsNormal()
+    {
+        // Brightness 0 with an on request and the output off is not an error (Plan D25).
+        var device = SimulatedDevice.Provisioned();
+        device.OutputsRequested = 0b0001;
+
+        ContinuousViewModel vm = Create(device, out _);
+
+        Assert.True(vm.Channels[0].IsRequested);
+        Assert.False(vm.Channels[0].IsOn);
+        Assert.Equal(ChannelCondition.Normal, vm.Channels[0].Condition);
+        Assert.Empty(Messages());
+    }
+
+    [Fact]
+    public void Health_ToolTipFollowsTheLanguage()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.LostChannels = 0b0001;
+        ContinuousViewModel vm = Create(device, out _);
+
+        Loc.Instance.SetLanguage(Loc.Korean);
+
+        Assert.Equal("PSU Module이 응답하지 않음", vm.Channels[0].ConditionText);
+        Assert.Equal(["CH 1: PSU error: the PSU module does not answer."], Messages());      // written lines stay
     }
 
     [Fact]
     public async Task Lamp_FollowsTheDevice()
     {
         var device = SimulatedDevice.Provisioned();
+        device.Preset(0, 100);
         ContinuousViewModel vm = Create(device, out DeviceSession session, Fast);
         await vm.Channels[0].ToggleOutputCommand.ExecuteAsync(null);
         Assert.True(vm.Channels[0].IsOn);
@@ -300,7 +442,13 @@ public sealed class ContinuousViewModelTests : IDisposable
 
         Assert.Equal([true, false, true, false], vm.Channels.Select(c => c.IsRequested));
         Assert.Equal(0b0101u, device.OutputsRequested);
-        Assert.Equal(["All On: not switched on: CH 2, CH 4."], Messages());
+        Assert.Equal(
+            [
+                "CH 2: PSU error: the PSU module does not answer.",     // told at connection (Plan D11)
+                "CH 4: PSU error: the PSU module does not answer.",
+                "All On: not switched on: CH 2, CH 4.",
+            ],
+            Messages());
         Assert.False(vm.IsSwitchingAll);
         Assert.True(vm.AllOnCommand.CanExecute(null));
     }

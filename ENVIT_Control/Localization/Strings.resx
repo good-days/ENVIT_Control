@@ -104,4 +104,20 @@ Saved: network settings, PSU targets, brightness, calibration, output restore se
   <data name="Msg_Saved" xml:space="preserve"><value>The settings were saved to the device.</value></data>
   <data name="Msg_SaveFailed" xml:space="preserve"><value>Data Save failed ({0}).</value></data>
   <data name="Reason_Fail" xml:space="preserve"><value>the device tried and failed</value></data>
+  <!-- PSU state of the channels (v00.01.04) -->
+  <data name="Health_Abnormal_Verify" xml:space="preserve"><value>the PSU verification failed</value></data>
+  <data name="Health_Abnormal_EmergencyStop" xml:space="preserve"><value>emergency stop</value></data>
+  <data name="Health_Abnormal_Bus" xml:space="preserve"><value>PSU bus fault</value></data>
+  <data name="Health_Abnormal_Update" xml:space="preserve"><value>an output could not be switched off for the firmware update</value></data>
+  <data name="Health_NotUsable" xml:space="preserve"><value>no usable PSU module</value></data>
+  <data name="Health_Lost" xml:space="preserve"><value>the PSU module does not answer</value></data>
+  <data name="Health_WriteError" xml:space="preserve"><value>the last setting did not reach the PSU module ({0})</value></data>
+  <data name="Health_VerifyRunning" xml:space="preserve"><value>the PSU verification is running</value></data>
+  <data name="Health_ModuleWarning" xml:space="preserve"><value>the PSU module reports a warning (temperature, output voltage or output off)</value></data>
+  <data name="Msg_ChannelError" xml:space="preserve"><value>{0}: PSU error: {1}.</value></data>
+  <data name="Msg_ChannelWarning" xml:space="preserve"><value>{0}: PSU warning: {1}.</value></data>
+  <data name="Msg_ChannelNormal" xml:space="preserve"><value>{0}: PSU normal again.</value></data>
+  <data name="Msg_DeviceAbnormal" xml:space="preserve"><value>The device holds every output off: {0}.</value></data>
+  <data name="Msg_DeviceVerifying" xml:space="preserve"><value>The PSU verification is running. Settings are not accepted until it ends.</value></data>
+  <data name="Msg_DeviceNormal" xml:space="preserve"><value>The device is operable again.</value></data>
 </root>

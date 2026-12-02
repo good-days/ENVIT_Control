@@ -1,6 +1,6 @@
 # ENVIT Control — Implementation Plan
 
-작성일 2026-12-01 · 최종 개정 2026-12-02 (5차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
+작성일 2026-12-01 · 최종 개정 2026-12-02 (6차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
 
 개정 이력: [Implementation Plan Revision History](Implementation%20Plan%20Revision%20History.md)
 
@@ -48,7 +48,7 @@ Protocol 값의 기준은 Firmware 저장소의 코드와 DLL이다. Firmware나
 | D8 | 연결 판정 | 미Provisioning Device는 두 Mode 모두 연결을 거부한다. Bootloader 상태는 User Mode에서 거부하고 Admin Mode에서 Update Tab만 허용한다(§6.3) | 개발자 결정(2026-12-01) |
 | D9 | 동적 화면 | 연결할 때 읽은 Channel 수와 지원 Mode로 Layout을 만들고 영역의 활성 / 비활성을 정한다(§7.2) | 개발자 결정(2026-12-01, UI 초안). `Sys.GetDevInfo()` |
 | D10 | Internal Trigger | 주파수와 설정은 Admin Mode에서만 보인다 | 개발자 결정(2026-12-01) |
-| D11 | User Mode의 PSU | Main Window의 LED Channel에 PSU 이상 여부를 표시만 한다. PSU 조작은 Admin Mode의 PSU Tab에서만 한다 | 개발자 결정(2026-12-01) |
+| D11 | User Mode의 PSU | Main Window의 LED Channel에 PSU 이상 여부를 표시만 한다. PSU 조작은 Admin Mode의 PSU Tab에서만 한다. 표시는 두 단계다: 출력을 낼 수 없으면 Error(빨강), 동작하지만 살펴야 하면 Warning(주황). 판정은 §7.2 | 개발자 결정(2026-12-01). 두 단계는 Firmware `v00.09.15`의 보고 방식(끊김과 쓰기 오류, Status 경고)을 따른 것(2026-12-02) |
 | D12 | Configuration | User Mode는 Network Tab만, Admin Mode는 모든 Tab을 보인다(§7.3) | 개발자 결정(2026-12-01, UI 초안) |
 | D13 | PSU Tab | 전압 / 전류 설정, 출력 On / Off, 상태와 정보 조회, Fault 해제, VERIFY 재실행. 측정 기록과 Graph는 넣지 않는다(§7.4) | 개발자 결정(2026-12-01) |
 | D14 | Factory Tab | 조회만 한다 | 개발자 결정(2026-12-01). 기록은 `ENVIT_Manufacture`의 일이다 |
@@ -73,11 +73,11 @@ Protocol 값의 기준은 Firmware 저장소의 코드와 DLL이다. Firmware나
 
 | 대상 | Version | 비고 |
 |---|---|---|
-| Application | `PSU_MAIN_APP v00.09.14` 이상 | `0xF3` Device 정보 조회가 이 Version에 들어왔다. 그 전 Version은 `GetDevInfo`에 NAK로 답하므로 연결을 거부한다(§6.3). 2026-12-01 현재 `feature/APP_v00.09.14`, `develop` Merge(`v00.10.00`) 전이다 |
+| Application | `PSU_MAIN_APP v00.09.15` 이상 | `0x9B` 출력 상태가 이 Version에서 52 B(`warn` Mask 추가)가 됐고 DLL `0.10.2`는 52 B만 읽는다. `v00.09.14`(48 B)와 그 전 Version은 연결을 거부한다(§6.3). `0xF3` Device 정보 조회는 `v00.09.14`에 들어왔다. 2026-12-02 현재 `feature/APP_v00.09.15`(Commit `b1c962c`), `develop` Merge(`v00.10.00`) 전이다 |
 | Bootloader | `PSU_MAIN_BL v00.03.06` | Recovery Mode의 대상 |
-| DLL | `0.10.1.0`, `ENVIT_Protocol_DLL` Commit `a59f86d`(`feature/DLL_v00.10.01`, Tag 없음) | SHA-256 `ecc4bfe9c464f79bae4ab461fb660591946d8d445033c899a72b844ccbdfbbb7`. `ENVIT_Manufacture`가 쓰는 파일과 같다 |
+| DLL | `0.10.2.0`, `ENVIT_Protocol_DLL` Commit `b5ebb6c`(`feature/DLL_v00.10.02`, Tag 없음) | SHA-256 `e5cf5608f03039bce8a2424dff7123ece8d58f94d5d5f2619c37e8f68aad8cbb`. `EnvitPsOutputState.Warn`이 더해졌다 |
 
-- Firmware `v00.09.15`가 작업 중이다(2026-12-02, `feature/APP_v00.09.15`, Commit 전). `0x9B` 응답이 48 B에서 52 B로 늘고(`warn` Mask 추가), PSU Status로 Channel을 끄지 않고 Warning으로 보고하며, 밝기 0인 Channel은 On 요청을 유지한 채 출력만 끈다(`C:\workspace\PSU_Main_Controller\Prompt\Instruction\Application\Phase_v00.09\v00.09.15_Report_PSU_status_warnings_and_switch_off_dark_channels.md`). DLL `0.10.1`은 응답 길이가 정확히 맞아야 하므로(`C:\workspace\GUI\ENVIT_Protocol_DLL\ENVIT_Protocol_CS\EnvitDevice.cs:132-145`) `v00.09.15` Device에서는 `Ps.GetOutputState()`가 실패한다. `warn`을 읽는 새 DLL이 나오면 이 표를 고친다(P-9).
+- Firmware `v00.09.15`의 변경(2026-12-02): `0x9B` 응답이 48 B에서 52 B로 늘고(`warn` Mask 추가), PSU Status로 Channel을 끄지 않고 Warning으로 보고하며, 밝기 0인 Channel은 On 요청을 유지한 채 출력만 끈다(`C:\workspace\PSU_Main_Controller\Prompt\Instruction\Application\Phase_v00.09\v00.09.15_Report_PSU_status_warnings_and_switch_off_dark_channels.md`). DLL은 응답 길이가 정확히 맞아야 하므로(`C:\workspace\GUI\ENVIT_Protocol_DLL\ENVIT_Protocol_CS\EnvitDevice.cs:132-145`) Firmware와 DLL의 Version을 함께 맞춘다.
 - DLL 파일을 바꾸면 이 표와 `ENVIT_Control.Transport`의 기록값(File 이름, 원본 Commit 또는 Tag, SHA-256, 기대 Version)을 함께 고친다. 본보기: `C:\workspace\GUI\ENVIT_Manufacture\ENVIT_Manufacture.MainBoard.Transport\ProtocolLibrary.cs`.
 - DLL `0.10.1`은 Frame에 `[ADDR]`가 없는 형식만 쓴다. `PSU_MAIN_APP v00.09.12`보다 낮은 Firmware와는 통신하지 못한다(`ENVIT_Protocol_DLL` Plan §4.1).
 - Firmware의 Trigger Input(Phase 7), Motor(Phase 8), Strobe(Phase 10)는 아직 없다. DLL에도 그 Command가 없다. 추가되면 §11의 Phase 7 이후에서 반영한다.
@@ -150,7 +150,7 @@ Protocol 값의 기준은 Firmware 저장소의 코드와 DLL이다. Firmware나
 | Trigger Output Counter | `TrigOut.GetCounters` | Trigger Output 영역 |
 | Fan | `Sys.GetFanRpm` | System Tab이 열려 있을 때 |
 
-Main Window의 주기는 0.5 s다(2026-12-02 결정): `Ps.GetOnOffMask`, `Ps.GetState`, `Sys.GetOperMode`를 한 번에 읽는다. `Ps.GetOutputState`는 새 DLL이 들어오는 Version에서 더한다(§4.1). 밝기는 Device가 스스로 바꾸지 않으므로 연결할 때와 설정한 뒤에만 읽는다. PSU Tab과 System Tab의 주기는 미결이다(P-3). User Mode의 Polling은 사용자 영역 Command만 쓴다.
+Main Window의 주기는 0.5 s다(2026-12-02 결정): `Ps.GetOutputState`(`0x9B`: On / Off, 쓰기 진행, 오류, 경고), `Ps.GetState`(`0x97`), `Sys.GetOperMode`(`0xF4`)를 한 번에 읽는다. 밝기는 Device가 스스로 바꾸지 않으므로 연결할 때와 설정한 뒤에만 읽는다. PSU Tab과 System Tab의 주기는 미결이다(P-3). User Mode의 Polling은 사용자 영역 Command만 쓴다.
 
 연결 끊김 감지(D22): UDP는 연결이 끊긴 것을 요청의 Timeout으로만 알 수 있다. 그래서 Polling 요청이(Phase 1은 1 s마다 `Sys.GetOperMode`, Phase 2부터는 0.5 s마다의 상태 읽기) 3번 연속 Timeout이나 Link 오류로 끝나면 끊긴 것으로 본다. Device가 거부(NAK)한 것은 끊김으로 세지 않는다. 상태 읽기 한 번은 요청 여러 개다. 응답 없는 요청이 나오면 그 회의 나머지 요청은 보내지 않고 무응답 1번으로 센다(끊긴 Link에서 주기마다 Timeout을 한 번만 기다린다).
 
@@ -214,9 +214,9 @@ Admin Mode:
 | 정상 | `GetDevInfo`의 LED Channel 수가 1 이상 | 연결 | 연결 |
 | 미Provisioning | `GetDevInfo`의 LED Channel 수가 0 | 거부. 지원하지 않는 Model임을 알리고 제조사 문의를 안내 | 거부. 같은 안내 |
 | Bootloader | Unlock 뒤 `GetFwName`이 `PSU_MAIN_BL` | 거부. 제조사 문의를 안내 | 연결. Update Tab만 보인다 |
-| `v00.09.14` 미만 Application | `GetDevInfo`가 NAK `UnknownCommand` | 거부. 제조사 문의를 안내 | 거부. Firmware Version이 낮음을 알린다 |
+| `v00.09.15` 미만 Application | `GetDevInfo`가 NAK `UnknownCommand`이거나(`v00.09.13` 이하), `GetVersion`의 Version이 `v00.09.15`보다 낮다(`v00.09.14`) | 거부. 제조사 문의를 안내 | 거부. Firmware Version이 낮음을 알린다 |
 
-- User Mode에서는 Bootloader와 `v00.09.14` 미만 Application을 구분할 수 없다. 둘 다 `GetDevInfo`에 같은 NAK로 답한다. 둘 다 거부 대상이라 같은 안내를 쓴다.
+- User Mode에서는 Bootloader와 낮은 Version Application에 같은 안내를 쓴다. Bootloader와 `v00.09.13` 이하는 `GetDevInfo`에 같은 NAK로 답해 구분할 수 없고, 모두 거부 대상이다.
 - Bootloader는 Provisioning 유무를 알려 주지 않는다. 받는 Command가 Version, Reset, Admin, Build Type, FW Name, Update 6개이고 Factory Data를 읽지 않는다(`C:\workspace\PSU_Main_Controller\Bootloader\Core\Src\Protocol\bl_cmd_table.c:41-48`). Provisioning 판정은 Update 뒤 Application이 실행됐을 때 한다(§7.6).
 - 거부할 때는 Admin Mode였으면 `Admin.Lock()`을 보낸 뒤 연결을 끊는다.
 
@@ -261,7 +261,7 @@ DLL `.xml`은 UDP Mode와 다른 Port를 시간 초과의 경우로 적고 있�
 - 영역의 활성 여부는 `GetDevInfo`의 Trigger Input 수, Trigger Output 수, Motor 수, Mode Mask로 정한다. 지원하지 않는 영역은 자리를 두고 흐리게 보인다(D23).
 - Admin Mode의 Top bar에는 언어 전환(EN / KO)이 더 있다(D17).
 - Data Save는 User Data 전체를 저장한다: Network 설정, PSU 목표값, 밝기, Calibration, 출력 복원 설정, Trigger 설정, 현재 Mode와 켜진 출력(`.xml` `M:...EnvitSysCommands.SaveUserData`).
-- PSU 이상 표시(D11): `Ps.GetState`의 `Lost`, `Fault`와 `Ps.GetOutputState`의 `Error`에 해당하는 Channel, 그리고 `Usable`이 아닌 Channel에 표시한다. Device가 이상 상태(`Abnormal`이 `None`이 아님)이면 모든 Channel에 표시한다. 원인은 Message Log에 적는다.
+- PSU 이상 표시(D11): Channel 이름 옆에 표시를 두고 Tool Tip과 Message Log에 원인을 적는다. 판정은 `ChannelHealth.Of` 한 곳에서 한다. Error: Device 이상 상태(`Abnormal`이 `None`이 아님, 모든 Channel), `Usable`이 아닌 Channel, `Lost`인 Channel, `Ps.GetOutputState`의 `Error`가 선 Channel. Warning: VERIFY 진행 중(모든 Channel), `Warn`이 선 Channel. 여러 가지가 겹치면 이 순서의 앞의 것을 보인다. Device 전체의 상태는 Message Log에 한 줄로, Channel의 상태는 바뀔 때 한 줄씩 적는다. `Ps.GetState`의 `Fault` Mask는 쓰지 않는다(정전류 동작 같은 정상 운용의 Bit도 들어 있다). 밝기 0에서 출력이 꺼진 것(D25)과 쓰기 진행 중(`Pending`)은 이상으로 보지 않는다.
 - Continuous On / Off(D20): `Led.SetContOnOff`는 `Ps.SetOnOff`와 같은 출력을 켜고 끄며, 보낼 때 Device가 Continuous Mode로 들어간다. 전류 한계를 설정하지 않은 Channel처럼 PSU 출력을 켤 수 없는 상태면 Device가 거부한다. 거부되면 표시를 Device의 값으로 되돌리고 원인을 Message Log에 적는다.
 - Trigger Output의 Source는 Internal 또는 Trigger Input 1 ~ 32다. `v00.09.14`는 Trigger Input이 0개라 Internal뿐이다. User Mode에서 Source 항목을 값만 보일지는 확인이 필요하다(P-4).
 
@@ -439,7 +439,7 @@ Version은 `v00.00.01`에서 시작한다. Phase 하나가 `develop` Merge 하�
 
 - `v00.01.03`까지 진행하고 멈춘다. `v00.01.04`는 새 DLL이 `DLL\`에 들어온 뒤 시작한다(개발자 결정 2026-12-02).
 - 범위 검토의 결정: D25(On / Off 표시), D26(밝기 입력), D27(전체 조작), D28(Data Save), Main Window의 Polling 주기(§5.3).
-- PSU 이상 표시의 정의(D11)는 `v00.01.04`에서 정한다. Firmware `v00.09.15`부터 끊김과 쓰기 실패(Error), Status 경고(Warning)의 두 단계가 된다. Firmware의 단계별 조치는 미결이다(Firmware Plan R28).
+- PSU 이상 표시의 정의(D11)는 `v00.01.04`에서 정했다(§7.2): Error와 Warning의 두 단계. Firmware가 Warning과 Error에 어떤 조치를 할지는 Firmware에서 미결이다(Firmware Plan R28). 조치가 정해지면 표시의 단계를 다시 본다.
 - 장비 검사는 마지막 Version에서 한 번에 한다. 출력을 실제로 켜는 검사와 Flash에 쓰는 Data Save 검사가 있으므로 시작 전에 알리고 허락받은 항목만 한다.
 - Device와 DLL 동작에서 오는 한계(규칙 A): 설정 Command는 Module에 쓰기 전에 ACK된다. 쓰기의 결과는 `0x9B`로만 알 수 있어 `v00.01.04` 전에는 On 요청과 실제 출력의 차이로만 보인다. `Led.SetContBrightAll`은 쓸 수 있는 Channel이 하나도 없으면 거부된다. 전체 On / Off는 Continuous Mode로 들어가는 `Led.SetContOnOff`를 Channel마다 보낸다(전체용 Command `0x99`는 Mode를 바꾸지 않는다).
 

@@ -91,6 +91,18 @@ public sealed class ProtocolControlDevice : IControlDevice
         return new OutputMask(mask.OnReq, mask.OnAct);
     }
 
+    public OutputState GetOutputState()
+    {
+        EnvitPsOutputState state = Call(() => _device.Ps.GetOutputState());
+        return new OutputState(
+            Requested: state.OnReq,
+            Actual: state.OnAct,
+            Pending: state.Pending,
+            Error: state.Error,
+            Warning: state.Warn,
+            Errors: [.. state.Errors.Select(e => (OutputError)(int)e)]);
+    }
+
     public PsuState GetPsuState()
     {
         EnvitPsState state = Call(() => _device.Ps.GetState());

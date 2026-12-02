@@ -84,6 +84,33 @@ internal static class FailureText
     }
 }
 
+/// <summary>Words for the PSU state of a channel (Plan D11, Instruction v00.01.04 section 3).</summary>
+internal static class HealthText
+{
+    public static string Of(ChannelHealth health, PsuAbnormal abnormal)
+    {
+        Loc loc = Loc.Instance;
+        return health.Issue switch
+        {
+            ChannelIssue.DeviceAbnormal => Of(abnormal),
+            ChannelIssue.NotUsable => loc[StringKeys.HealthNotUsable],
+            ChannelIssue.Lost => loc[StringKeys.HealthLost],
+            ChannelIssue.WriteError => loc.Format(StringKeys.HealthWriteError, health.Error),
+            ChannelIssue.VerifyRunning => loc[StringKeys.HealthVerifyRunning],
+            ChannelIssue.ModuleWarning => loc[StringKeys.HealthModuleWarning],
+            _ => string.Empty,
+        };
+    }
+
+    public static string Of(PsuAbnormal abnormal) => Loc.Instance[abnormal switch
+    {
+        PsuAbnormal.Verify => StringKeys.HealthAbnormalVerify,
+        PsuAbnormal.EmergencyStop => StringKeys.HealthAbnormalEmergencyStop,
+        PsuAbnormal.Bus => StringKeys.HealthAbnormalBus,
+        _ => StringKeys.HealthAbnormalUpdate,
+    }];
+}
+
 /// <summary>One LED channel of the Continuous area: brightness and on / off (Plan D25, D26).</summary>
 public partial class ContinuousChannelViewModel : ObservableObject
 {
@@ -168,6 +195,18 @@ public partial class ContinuousChannelViewModel : ObservableObject
     [ObservableProperty]
     private bool _isOn;
 
+    /// <summary>PSU state of the channel: the mark next to the name (Plan D11). Shown only; nothing is operated
+    /// from it.</summary>
+    [ObservableProperty]
+    private ChannelCondition _condition;
+
+    /// <summary>What the mark means, for its tool tip. Empty when the channel is normal.</summary>
+    [ObservableProperty]
+    private string _conditionText = string.Empty;
+
+    /// <summary>The state of the channel itself that was last written to the Message Log.</summary>
+    internal ChannelHealth LoggedHealth { get; set; } = ChannelHealth.Normal;
+
     /// <summary>True while a brightness of this channel is on its way: values of the device do not overwrite what
     /// the user is setting.</summary>
     internal bool IsSending => _sender.IsBusy;
@@ -209,6 +248,7 @@ public partial class ContinuousViewModel : ObservableObject, IDisposable
     private readonly Loc _loc = Loc.Instance;
     private int _allBrightness;
     private string _allBrightnessText = "0";
+    private (PsuAbnormal Abnormal, bool Verifying) _loggedDevice;
     private bool _disposed;
 
     /// <param name="session">The connected device.</param>
@@ -244,6 +284,8 @@ public partial class ContinuousViewModel : ObservableObject, IDisposable
 
         session.StatusChanged += OnStatusChanged;
         session.BrightnessChanged += OnBrightnessChanged;
+        _loc.PropertyChanged += OnLanguageChanged;
+        ShowHealth();       // what is not normal at connection is told once
     }
 
     internal DeviceSession Session { get; }
@@ -315,6 +357,7 @@ public partial class ContinuousViewModel : ObservableObject, IDisposable
         _disposed = true;
         Session.StatusChanged -= OnStatusChanged;
         Session.BrightnessChanged -= OnBrightnessChanged;
+        _loc.PropertyChanged -= OnLanguageChanged;
     }
 
     internal void Log(MessageLevel level, string text) => _log(level, text);
@@ -413,6 +456,75 @@ public partial class ContinuousViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// Marks the channels that are not normal and writes changes to the Message Log (Plan D11, section 7.2). A state
+    /// of the whole device (abnormal, verification running) is written once, not once per channel; the state of a
+    /// channel itself is written when it changes.
+    /// </summary>
+    private void ShowHealth()
+    {
+        DeviceStatus? status = Session.Status;
+        if (status is null)
+        {
+            return;
+        }
+
+        PsuAbnormal abnormal = status.Psu.Abnormal;
+        (PsuAbnormal Abnormal, bool Verifying) device = (abnormal, abnormal == PsuAbnormal.None && status.Psu.VerifyRunning);
+        if (device != _loggedDevice)
+        {
+            if (device.Abnormal != PsuAbnormal.None)
+            {
+                Log(MessageLevel.Error, _loc.Format(StringKeys.MsgDeviceAbnormal, HealthText.Of(device.Abnormal)));
+            }
+            else if (device.Verifying)
+            {
+                Log(MessageLevel.Warning, _loc[StringKeys.MsgDeviceVerifying]);
+            }
+            else
+            {
+                Log(MessageLevel.Info, _loc[StringKeys.MsgDeviceNormal]);
+            }
+
+            _loggedDevice = device;
+        }
+
+        bool deviceWide = device.Abnormal != PsuAbnormal.None || device.Verifying;
+        foreach (ContinuousChannelViewModel channel in Channels)
+        {
+            ChannelHealth health = ChannelHealth.Of(status, channel.Channel);
+            channel.Condition = health.Condition;
+            channel.ConditionText = HealthText.Of(health, abnormal);
+            if (deviceWide || health == channel.LoggedHealth)
+            {
+                continue;
+            }
+
+            (MessageLevel level, string key) = health.Condition switch
+            {
+                ChannelCondition.Error => (MessageLevel.Error, StringKeys.MsgChannelError),
+                ChannelCondition.Warning => (MessageLevel.Warning, StringKeys.MsgChannelWarning),
+                _ => (MessageLevel.Info, StringKeys.MsgChannelNormal),
+            };
+            Log(level, _loc.Format(key, channel.Label, channel.ConditionText));
+            channel.LoggedHealth = health;
+        }
+    }
+
+    private void OnLanguageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != Loc.IndexerName || _disposed || Session.Status is not { } status)
+        {
+            return;
+        }
+
+        // The tool tips of the marks follow the language; lines already in the log stay as written.
+        foreach (ContinuousChannelViewModel channel in Channels)
+        {
+            channel.ConditionText = HealthText.Of(ChannelHealth.Of(status, channel.Channel), status.Psu.Abnormal);
+        }
+    }
+
     // ---- events of the session: worker thread ----
 
     private void OnStatusChanged(object? sender, EventArgs e) => _post(() =>
@@ -420,6 +532,7 @@ public partial class ContinuousViewModel : ObservableObject, IDisposable
         if (!_disposed)
         {
             ShowOutputs();
+            ShowHealth();
         }
     });
 

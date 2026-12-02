@@ -737,19 +737,26 @@
             <summary>Switched off: the module stopped answering.</summary>
         </member>
         <member name="F:ENVIT_Protocol.EnvitPsOutputError.Fault">
-            <summary>Switched off: over temperature, over current, under or over voltage.</summary>
+            <summary>
+            Reserved. Firmware before v00.09.15 switched a channel off for a module
+            status (over temperature, under or over voltage); v00.09.15 and later
+            report it in <see cref="P:ENVIT_Protocol.EnvitPsOutputState.Warn"/> and do not set this value.
+            </summary>
         </member>
         <member name="F:ENVIT_Protocol.EnvitPsOutputError.Cml">
             <summary>Switched off: communication errors (CML) several times in a row.</summary>
         </member>
         <member name="T:ENVIT_Protocol.EnvitPsOutputState">
             <summary>
-            Output state of all channels, command 0x9B OUTPUT_STATE, 48 bytes on the
+            Output state of all channels, command 0x9B OUTPUT_STATE, 52 bytes on the
             wire (firmware: <c>ProtoAppPs_OutputState_t</c>). Masks: bit c = channel c.
             </summary>
             <remarks>
             The set commands are acknowledged before the module is written; this state
             shows whether the writes are still pending and how they ended.
+            A channel at brightness 0 keeps its on request with the module output off:
+            <see cref="P:ENVIT_Protocol.EnvitPsOutputState.OnReq"/> set, <see cref="P:ENVIT_Protocol.EnvitPsOutputState.OnAct"/> clear. It switches on again
+            when the brightness rises.
             </remarks>
         </member>
         <member name="P:ENVIT_Protocol.EnvitPsOutputState.OnReq">
@@ -766,6 +773,16 @@
         </member>
         <member name="P:ENVIT_Protocol.EnvitPsOutputState.Errors">
             <summary>Last error of each channel, index = channel.</summary>
+        </member>
+        <member name="P:ENVIT_Protocol.EnvitPsOutputState.Warn">
+            <summary>
+            Channels whose last poll of the module shows a warning: over temperature,
+            or for a channel on (200 ms after switching on) output over voltage,
+            under voltage or start-up time with a voltage above 0, or the module
+            output off (an external inhibit). The output stays on; the bits of the
+            last poll are in <see cref="P:ENVIT_Protocol.EnvitPsMeasure.StatusByte"/> and
+            <see cref="P:ENVIT_Protocol.EnvitPsMeasure.StatusVout"/>. Not latched: each poll updates it.
+            </summary>
         </member>
         <member name="T:ENVIT_Protocol.EnvitPsVerifyState">
             <summary>Run state of the PSU verification (firmware: <c>PsuVerify_State_t</c>).</summary>

@@ -33,12 +33,13 @@ public class SessionStateTests
 
         Assert.Equal([0, 512, 0, 1023], session.Brightness);
         Assert.Equal(new OutputMask(0b0010, 0b0010), session.Status!.Outputs);
+        Assert.Equal(0u, session.Status.Output.Warning);
         Assert.Equal(OperationMode.Continuous, session.Status.Mode);
         Assert.True(session.Status.Psu.IsLost(3));
         Assert.True(session.Status.Psu.IsUsable(0));
         Assert.Equal(PsuAbnormal.None, session.Status.Psu.Abnormal);
         Assert.Equal(
-            ["GetVersion", "IsUnlocked", "GetDeviceInfo", "GetOperationMode", "GetBrightnessAll", "GetOutputMask", "GetPsuState"],
+            ["GetVersion", "IsUnlocked", "GetDeviceInfo", "GetOperationMode", "GetBrightnessAll", "GetOutputState", "GetPsuState"],
             device.Calls);
     }
 
@@ -56,7 +57,7 @@ public class SessionStateTests
 
     [Theory]
     [InlineData("GetBrightnessAll")]
-    [InlineData("GetOutputMask")]
+    [InlineData("GetOutputState")]
     [InlineData("GetPsuState")]
     public void Connect_FailureOfTheFirstRead_FailsTheConnection(string failing)
     {
@@ -257,7 +258,7 @@ public class SessionStateTests
         await Task.Delay(40);
 
         // Three periods, and each stopped at its first request.
-        Assert.Equal(["GetOutputMask", "GetOutputMask", "GetOutputMask"], device.Calls.Skip(before));
+        Assert.Equal(["GetOutputState", "GetOutputState", "GetOutputState"], device.Calls.Skip(before));
     }
 
     // ---- save ----

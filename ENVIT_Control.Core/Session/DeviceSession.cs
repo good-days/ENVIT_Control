@@ -18,10 +18,10 @@ public sealed record SessionOptions
 }
 
 /// <summary>What is read once after the connection of an application (Instruction v00.01.01 section 3).</summary>
-public sealed record InitialState(IReadOnlyList<int> Brightness, OutputMask Outputs, PsuState Psu)
+public sealed record InitialState(IReadOnlyList<int> Brightness, OutputState Output, PsuState Psu)
 {
     public const string StepBrightness = nameof(IControlDevice.GetBrightnessAll);
-    public const string StepOutputs = nameof(IControlDevice.GetOutputMask);
+    public const string StepOutputs = nameof(IControlDevice.GetOutputState);
     public const string StepPsu = nameof(IControlDevice.GetPsuState);
 }
 
@@ -61,7 +61,7 @@ public sealed class DeviceSession : IDisposable
         _brightness = initial is null ? [] : [.. initial.Brightness];
         _status = initial is null || result.OperationMode is null
             ? null
-            : new DeviceStatus(result.OperationMode.Value, initial.Outputs, initial.Psu);
+            : new DeviceStatus(result.OperationMode.Value, initial.Output, initial.Psu);
         Features = SessionFeatures.For(Mode, State, Info);
         ProtocolLog = protocolLog;
         _worker = new DeviceWorker(device, options.LinkLossThreshold);
@@ -122,7 +122,7 @@ public sealed class DeviceSession : IDisposable
 
     public event EventHandler? OperationModeChanged;
 
-    /// <summary>The on / off state, the PSU state or the operation mode changed.</summary>
+    /// <summary>The output state (on / off, pending, errors, warnings), the PSU state or the operation mode changed.</summary>
     public event EventHandler? StatusChanged;
 
     /// <summary>The brightness of one or more channels changed.</summary>
@@ -179,7 +179,7 @@ public sealed class DeviceSession : IDisposable
         lock (_gate)
         {
             before = _status;
-            after = _status is null ? null : _status with { Outputs = _status.Outputs.With(state) };
+            after = _status is null ? null : _status with { Output = _status.Output.With(state) };
             _status = after;
         }
 
@@ -246,7 +246,7 @@ public sealed class DeviceSession : IDisposable
         step = InitialState.StepBrightness;
         IReadOnlyList<int> brightness = device.GetBrightnessAll();
         step = InitialState.StepOutputs;
-        OutputMask outputs = device.GetOutputMask();
+        OutputState outputs = device.GetOutputState();
         step = InitialState.StepPsu;
         PsuState psu = device.GetPsuState();
         return new InitialState(brightness, outputs, psu);
@@ -292,7 +292,7 @@ public sealed class DeviceSession : IDisposable
     /// one timeout per period, not three.</summary>
     private void ReadStatus(IControlDevice device)
     {
-        OutputMask outputs = device.GetOutputMask();
+        OutputState outputs = device.GetOutputState();
         PsuState psu = device.GetPsuState();
         OperationMode mode = device.GetOperationMode();
         var after = new DeviceStatus(mode, outputs, psu);

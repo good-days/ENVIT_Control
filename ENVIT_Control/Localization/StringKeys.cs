@@ -78,6 +78,23 @@ public static class StringKeys
     public const string MsgSaveFailed = "Msg_SaveFailed";
     public const string ReasonFail = "Reason_Fail";
 
+    // PSU state of the channels (v00.01.04).
+    public const string HealthAbnormalVerify = "Health_Abnormal_Verify";
+    public const string HealthAbnormalEmergencyStop = "Health_Abnormal_EmergencyStop";
+    public const string HealthAbnormalBus = "Health_Abnormal_Bus";
+    public const string HealthAbnormalUpdate = "Health_Abnormal_Update";
+    public const string HealthNotUsable = "Health_NotUsable";
+    public const string HealthLost = "Health_Lost";
+    public const string HealthWriteError = "Health_WriteError";
+    public const string HealthVerifyRunning = "Health_VerifyRunning";
+    public const string HealthModuleWarning = "Health_ModuleWarning";
+    public const string MsgChannelError = "Msg_ChannelError";
+    public const string MsgChannelWarning = "Msg_ChannelWarning";
+    public const string MsgChannelNormal = "Msg_ChannelNormal";
+    public const string MsgDeviceAbnormal = "Msg_DeviceAbnormal";
+    public const string MsgDeviceVerifying = "Msg_DeviceVerifying";
+    public const string MsgDeviceNormal = "Msg_DeviceNormal";
+
     // Why a request did not work.
     public const string ReasonRange = "Reason_Range";
     public const string ReasonState = "Reason_State";

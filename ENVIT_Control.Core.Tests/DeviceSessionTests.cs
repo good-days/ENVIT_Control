@@ -83,7 +83,7 @@ public class DeviceSessionTests
         Assert.Equal([Link], connector.Opened);
         Assert.Equal(AccessMode.User, session.Mode);
         Assert.Equal(DeviceState.Application, session.State);
-        Assert.Equal(new Version(0, 9, 14), session.FirmwareVersion);
+        Assert.Equal(new Version(0, 9, 15), session.FirmwareVersion);
         Assert.Equal(SimulatedDevice.DefaultInfo, session.Info);
         Assert.Equal(OperationMode.Continuous, session.OperationMode);
         Assert.Null(session.FirmwareName);

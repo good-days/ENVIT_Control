@@ -36,11 +36,11 @@ public enum RefusalReason
     /// <summary>No factory data: 0 LED channels.</summary>
     NotProvisioned,
 
-    /// <summary>User Mode: the device does not know the device information read. It is in the bootloader, or its
-    /// application is older than v00.09.14; the two cannot be told apart without a key.</summary>
+    /// <summary>User Mode: the device is in the bootloader (it does not know the device information read), or its
+    /// application is older than <see cref="DeviceInfo.MinimumFirmware"/>. Both get the same notice.</summary>
     UnsupportedFirmware,
 
-    /// <summary>Admin Mode: the application is older than v00.09.14.</summary>
+    /// <summary>Admin Mode: the application is older than <see cref="DeviceInfo.MinimumFirmware"/>.</summary>
     FirmwareTooOld,
 
     /// <summary>Admin Mode: the device did not accept the key.</summary>

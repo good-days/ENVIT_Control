@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="clr-namespace:ENVIT_Control.Localization"
+        xmlns:dev="clr-namespace:ENVIT_Control.Core.Device;assembly=ENVIT_Control.Core"
         Title="{Binding Title}"
         Icon="/ENVIT_Control;component/Assets/icon.png"
         Style="{StaticResource Window.Base}"
@@ -89,6 +90,28 @@
                 <StackPanel>
                     <DockPanel LastChildFill="False">
                         <TextBlock DockPanel.Dock="Left" Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <!-- PSU state of the channel (Plan D11): amber for a warning, red for an error. The tool tip
+                             says why. Shown in both modes; nothing is operated from it. -->
+                        <Border DockPanel.Dock="Left" Width="16" Height="16" CornerRadius="8" Margin="6,0,0,0" VerticalAlignment="Center"
+                                ToolTip="{Binding ConditionText}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Condition}" Value="{x:Static dev:ChannelCondition.Warning}">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Setter Property="Background" Value="{StaticResource Brush.Warning}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Condition}" Value="{x:Static dev:ChannelCondition.Error}">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Setter Property="Background" Value="{StaticResource Brush.Danger}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock Text="!" Foreground="{StaticResource Brush.OnPrimary}" FontWeight="Bold" FontSize="11"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
                         <Button DockPanel.Dock="Right" Style="{StaticResource Button.Switch}" Content="{l:Tr Main_OutputOn}"
                                 Command="{Binding ToggleOutputCommand}" />
                         <Ellipse DockPanel.Dock="Right" Style="{StaticResource Lamp.Output}" Margin="0,0,8,0"

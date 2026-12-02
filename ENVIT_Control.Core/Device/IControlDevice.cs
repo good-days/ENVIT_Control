@@ -78,6 +78,10 @@ public interface IControlDevice : IDisposable
     /// <summary>On / off state of all channels (0x99).</summary>
     OutputMask GetOutputMask();
 
+    /// <summary>Output state of all channels: on / off, pending writes, errors and warnings (0x9B, 52 bytes since
+    /// firmware v00.09.15).</summary>
+    OutputState GetOutputState();
+
     /// <summary>PSU state (0x97).</summary>
     PsuState GetPsuState();
 

@@ -19,7 +19,7 @@ public class DeviceWorkerTests
 
         (Version version, int thread) = await worker.RunAsync(d => (d.GetVersion(), Environment.CurrentManagedThreadId)).WaitAsync(Wait);
 
-        Assert.Equal(new Version(0, 9, 14), version);
+        Assert.Equal(new Version(0, 9, 15), version);
         Assert.NotEqual(caller, thread);
     }
 
