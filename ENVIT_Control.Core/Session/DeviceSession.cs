@@ -8,8 +8,8 @@ namespace ENVIT_Control.Core.Session;
 /// <summary>Timing of a session (Plan section 5.3).</summary>
 public sealed record SessionOptions
 {
-    /// <summary>Period of the operation mode read, which also watches the link.</summary>
-    public TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(1);
+    /// <summary>Period of the status read (on / off, PSU state, operation mode), which also watches the link.</summary>
+    public TimeSpan PollInterval { get; init; } = TimeSpan.FromMilliseconds(500);
 
     public int LinkLossThreshold { get; init; } = DeviceWorker.DefaultLinkLossThreshold;
 
@@ -17,10 +17,19 @@ public sealed record SessionOptions
     public int ProtocolLogCapacity { get; init; } = 2000;
 }
 
+/// <summary>What is read once after the connection of an application (Instruction v00.01.01 section 3).</summary>
+public sealed record InitialState(IReadOnlyList<int> Brightness, OutputState Output, PsuState Psu)
+{
+    public const string StepBrightness = nameof(IControlDevice.GetBrightnessAll);
+    public const string StepOutputs = nameof(IControlDevice.GetOutputState);
+    public const string StepPsu = nameof(IControlDevice.GetPsuState);
+}
+
 /// <summary>
-/// A connected device (Plan section 5.1, Instruction v00.00.04 section 3): what was read at connection, what the
-/// connection offers, and the worker that sends the requests. Made by <see cref="SessionConnector"/>. Events are
-/// raised on the worker thread; a view model passes them on to the UI thread.
+/// A connected device (Plan section 5.1, Instructions v00.00.04 and v00.01.01): what was read at connection, what
+/// the connection offers, the state the device answers, and the worker that sends the requests. Made by
+/// <see cref="SessionConnector"/>. Events are raised on the worker thread; a view model passes them on to the UI
+/// thread. Values shown on the screen are the ones the device answered (Plan section 5.2, principle 4).
 /// </summary>
 public sealed class DeviceSession : IDisposable
 {
@@ -28,11 +37,13 @@ public sealed class DeviceSession : IDisposable
     private readonly DeviceWorker _worker;
     private readonly SessionOptions _options;
     private readonly object _gate = new();
-    private OperationMode? _operationMode;
+    private DeviceStatus? _status;
+    private int[] _brightness;
     private bool _closed;
 
     internal DeviceSession(
-        IControlDevice device, LinkSettings link, ConnectResult result, LogBuffer<ProtocolLogEntry> protocolLog, SessionOptions options)
+        IControlDevice device, LinkSettings link, ConnectResult result, InitialState? initial,
+        LogBuffer<ProtocolLogEntry> protocolLog, SessionOptions options)
     {
         if (!result.IsConnected || result.FirmwareVersion is null)
         {
@@ -47,7 +58,10 @@ public sealed class DeviceSession : IDisposable
         FirmwareVersion = result.FirmwareVersion;
         FirmwareName = result.FirmwareName;
         Info = result.Info;
-        _operationMode = result.OperationMode;
+        _brightness = initial is null ? [] : [.. initial.Brightness];
+        _status = initial is null || result.OperationMode is null
+            ? null
+            : new DeviceStatus(result.OperationMode.Value, initial.Output, initial.Psu);
         Features = SessionFeatures.For(Mode, State, Info);
         ProtocolLog = protocolLog;
         _worker = new DeviceWorker(device, options.LinkLossThreshold);
@@ -74,14 +88,29 @@ public sealed class DeviceSession : IDisposable
     /// <summary>Bytes of the link. Filled in Admin Mode only, from the first request of the connection.</summary>
     public LogBuffer<ProtocolLogEntry> ProtocolLog { get; }
 
-    /// <summary>Operation mode as the device last answered it. Null in the bootloader state.</summary>
-    public OperationMode? OperationMode
+    /// <summary>State as the device last answered it. Null in the bootloader state.</summary>
+    public DeviceStatus? Status
     {
         get
         {
             lock (_gate)
             {
-                return _operationMode;
+                return _status;
+            }
+        }
+    }
+
+    /// <summary>Operation mode as the device last answered it. Null in the bootloader state.</summary>
+    public OperationMode? OperationMode => Status?.Mode;
+
+    /// <summary>Continuous brightness of the LED channels as the device last answered it, index = channel.</summary>
+    public IReadOnlyList<int> Brightness
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _brightness];
             }
         }
     }
@@ -93,6 +122,12 @@ public sealed class DeviceSession : IDisposable
 
     public event EventHandler? OperationModeChanged;
 
+    /// <summary>The output state (on / off, pending, errors, warnings), the PSU state or the operation mode changed.</summary>
+    public event EventHandler? StatusChanged;
+
+    /// <summary>The brightness of one or more channels changed.</summary>
+    public event EventHandler? BrightnessChanged;
+
     /// <summary>Starts the periodic read. Call it after the event handlers are attached.</summary>
     public void Start() => _worker.StartPolling(_options.PollInterval, Poll);
 
@@ -100,6 +135,61 @@ public sealed class DeviceSession : IDisposable
     public Task<T> RunAsync<T>(Func<IControlDevice, T> request) => _worker.RunAsync(request);
 
     public Task RunAsync(Action<IControlDevice> request) => _worker.RunAsync(request);
+
+    /// <summary>Sets the Continuous brightness of a channel and returns the value the device uses.</summary>
+    public Task<int> SetBrightnessAsync(int channel, int value) => _worker.RunAsync(device =>
+    {
+        int applied = device.SetBrightness(channel, value);
+        bool changed;
+        lock (_gate)
+        {
+            changed = channel < _brightness.Length && _brightness[channel] != applied;
+            if (channel < _brightness.Length)
+            {
+                _brightness[channel] = applied;
+            }
+        }
+
+        AfterSet(device, changed);
+        return applied;
+    });
+
+    /// <summary>Sets the Continuous brightness of every usable channel, all or nothing.</summary>
+    public Task<IReadOnlyList<int>> SetBrightnessAllAsync(int value) => _worker.RunAsync(device =>
+    {
+        IReadOnlyList<int> applied = device.SetBrightnessAll(value);
+        bool changed;
+        lock (_gate)
+        {
+            changed = !_brightness.AsSpan().SequenceEqual([.. applied]);
+            _brightness = [.. applied];
+        }
+
+        AfterSet(device, changed);
+        return applied;
+    });
+
+    /// <summary>Switches the output of a channel and returns the state the device answered. The actual state may
+    /// follow a little later: the periodic read brings it.</summary>
+    public Task<OutputSwitch> SetOutputAsync(int channel, bool on) => _worker.RunAsync(device =>
+    {
+        OutputSwitch state = device.SetOutput(channel, on);
+        DeviceStatus? before;
+        DeviceStatus? after;
+        lock (_gate)
+        {
+            before = _status;
+            after = _status is null ? null : _status with { Output = _status.Output.With(state) };
+            _status = after;
+        }
+
+        Report(before, after);
+        AfterSet(device, brightnessChanged: false);
+        return state;
+    });
+
+    /// <summary>Saves the user data of the device (Plan D28). Takes up to about 4 s.</summary>
+    public Task SaveUserDataAsync() => _worker.RunAsync(device => device.SaveUserData());
 
     /// <summary>
     /// Ends the connection: in Admin Mode the administrator area is closed first, because a serial link keeps it
@@ -150,33 +240,85 @@ public sealed class DeviceSession : IDisposable
         Release();
     }
 
+    /// <summary>Reads what a session of an application starts with. Runs before the worker exists.</summary>
+    internal static InitialState ReadInitialState(IControlDevice device, out string step)
+    {
+        step = InitialState.StepBrightness;
+        IReadOnlyList<int> brightness = device.GetBrightnessAll();
+        step = InitialState.StepOutputs;
+        OutputState outputs = device.GetOutputState();
+        step = InitialState.StepPsu;
+        PsuState psu = device.GetPsuState();
+        return new InitialState(brightness, outputs, psu);
+    }
+
     private void Release()
     {
         _worker.Dispose();
         _device.Dispose();
     }
 
+    /// <summary>A set command enters the Continuous mode and an output follows its request a little later: read the
+    /// state right away instead of waiting for the next period. A failure here is left to the periodic read.</summary>
+    private void AfterSet(IControlDevice device, bool brightnessChanged)
+    {
+        if (brightnessChanged)
+        {
+            BrightnessChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        try
+        {
+            ReadStatus(device);
+        }
+        catch (DeviceException)
+        {
+        }
+    }
+
     private void Poll(IControlDevice device)
     {
         if (State == DeviceState.Bootloader)
         {
-            // The bootloader does not know the operation mode: the version read only watches the link.
+            // The bootloader knows none of the status commands: the version read only watches the link.
             device.GetVersion();
             return;
         }
 
+        ReadStatus(device);
+    }
+
+    /// <summary>One status read: three requests. The first request without an answer ends it, so a dead link costs
+    /// one timeout per period, not three.</summary>
+    private void ReadStatus(IControlDevice device)
+    {
+        OutputState outputs = device.GetOutputState();
+        PsuState psu = device.GetPsuState();
         OperationMode mode = device.GetOperationMode();
-        bool changed;
+        var after = new DeviceStatus(mode, outputs, psu);
+        DeviceStatus? before;
         lock (_gate)
         {
-            changed = _operationMode != mode;
-            _operationMode = mode;
+            before = _status;
+            _status = after;
         }
 
-        if (changed)
+        Report(before, after);
+    }
+
+    private void Report(DeviceStatus? before, DeviceStatus? after)
+    {
+        if (after is null || before == after)
+        {
+            return;
+        }
+
+        if (before?.Mode != after.Mode)
         {
             OperationModeChanged?.Invoke(this, EventArgs.Empty);
         }
+
+        StatusChanged?.Invoke(this, EventArgs.Empty);
     }
 }
 
@@ -239,6 +381,30 @@ public sealed class SessionConnector(IDeviceConnector connector, SessionOptions?
             return new ConnectOutcome { Result = result };
         }
 
-        return new ConnectOutcome { Result = result, Session = new DeviceSession(device, link, result, protocolLog, _options) };
+        InitialState? initial = null;
+        if (result.State == DeviceState.Application)
+        {
+            string step = string.Empty;
+            try
+            {
+                initial = DeviceSession.ReadInitialState(device, out step);
+            }
+            catch (DeviceException ex)
+            {
+                if (mode == AccessMode.Admin)
+                {
+                    ConnectionSequence.TryLock(device);
+                }
+
+                device.Dispose();
+                return new ConnectOutcome { Result = result with { Status = ConnectStatus.Failed, FailedStep = step, Error = ex } };
+            }
+        }
+
+        return new ConnectOutcome
+        {
+            Result = result,
+            Session = new DeviceSession(device, link, result, initial, protocolLog, _options),
+        };
     }
 }

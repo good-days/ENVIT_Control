@@ -77,4 +77,47 @@ Recovery 상태의 Device는 Master Key만 받습니다.</value></data>
   <data name="Msg_Protocol" xml:space="preserve"><value>Protocol DLL {0}.</value></data>
   <data name="Msg_ModeChanged" xml:space="preserve"><value>동작 Mode: {0}.</value></data>
   <data name="Msg_LinkLost" xml:space="preserve"><value>Device와의 연결이 끊겼습니다.</value></data>
+  <!-- Continuous area (v00.01.02) -->
+  <data name="Main_All" xml:space="preserve"><value>All</value></data>
+  <data name="Main_AllOn" xml:space="preserve"><value>전체 On</value></data>
+  <data name="Main_AllOff" xml:space="preserve"><value>전체 Off</value></data>
+  <data name="Main_OutputOn" xml:space="preserve"><value>On</value></data>
+  <data name="Main_OutputLampToolTip" xml:space="preserve"><value>출력이 켜져 있으면 켜짐</value></data>
+  <data name="Msg_BrightnessInvalid" xml:space="preserve"><value>{0}: 밝기는 0 ~ {1}로 입력하십시오.</value></data>
+  <data name="Msg_BrightnessRejected" xml:space="preserve"><value>{0}: 밝기가 받아들여지지 않았습니다({1}).</value></data>
+  <data name="Msg_OutputOnRejected" xml:space="preserve"><value>{0}: 출력을 켤 수 없습니다({1}).</value></data>
+  <data name="Msg_OutputOffRejected" xml:space="preserve"><value>{0}: 출력을 끌 수 없습니다({1}).</value></data>
+  <data name="Msg_AllOnPartly" xml:space="preserve"><value>전체 On: 켜지 못한 Channel: {0}.</value></data>
+  <data name="Msg_AllOffPartly" xml:space="preserve"><value>전체 Off: 끄지 못한 Channel: {0}.</value></data>
+  <data name="Reason_Range" xml:space="preserve"><value>값 또는 Channel이 범위를 벗어남</value></data>
+  <data name="Reason_State" xml:space="preserve"><value>Device의 현재 상태에서는 할 수 없음</value></data>
+  <data name="Reason_Unsupported" xml:space="preserve"><value>Device가 지원하지 않음</value></data>
+  <data name="Reason_Rejected" xml:space="preserve"><value>Device가 거부함, Code {0}</value></data>
+  <data name="Reason_NoAnswer" xml:space="preserve"><value>Device의 응답 없음</value></data>
+  <data name="Reason_BadAnswer" xml:space="preserve"><value>Device의 응답을 쓸 수 없음</value></data>
+  <!-- Data Save (v00.01.03) -->
+  <data name="Save_ConfirmTitle" xml:space="preserve"><value>Data Save</value></data>
+  <data name="Save_ConfirmMessage" xml:space="preserve"><value>현재 설정을 Device에 저장하시겠습니까?
+
+저장되는 것: Network 설정, PSU 목표값, 밝기, Calibration, 출력 복원 설정, Trigger 설정, 현재 Mode와 켜진 출력.</value></data>
+  <data name="Main_Saving" xml:space="preserve"><value>Device에 저장 중...</value></data>
+  <data name="Msg_Saved" xml:space="preserve"><value>설정을 Device에 저장했습니다.</value></data>
+  <data name="Msg_SaveFailed" xml:space="preserve"><value>Data Save에 실패했습니다({0}).</value></data>
+  <data name="Reason_Fail" xml:space="preserve"><value>Device가 실행했으나 실패함</value></data>
+  <!-- PSU state of the channels (v00.01.04) -->
+  <data name="Health_Abnormal_Verify" xml:space="preserve"><value>PSU 검증에 실패함</value></data>
+  <data name="Health_Abnormal_EmergencyStop" xml:space="preserve"><value>비상 정지</value></data>
+  <data name="Health_Abnormal_Bus" xml:space="preserve"><value>PSU Bus 오류</value></data>
+  <data name="Health_Abnormal_Update" xml:space="preserve"><value>Firmware Update 전에 출력을 끄지 못함</value></data>
+  <data name="Health_NotUsable" xml:space="preserve"><value>쓸 수 있는 PSU Module이 없음</value></data>
+  <data name="Health_Lost" xml:space="preserve"><value>PSU Module이 응답하지 않음</value></data>
+  <data name="Health_WriteError" xml:space="preserve"><value>마지막 설정이 PSU Module에 적용되지 않음({0})</value></data>
+  <data name="Health_VerifyRunning" xml:space="preserve"><value>PSU 검증이 진행 중임</value></data>
+  <data name="Health_ModuleWarning" xml:space="preserve"><value>PSU Module이 경고를 알림(온도, 출력 전압 또는 출력 꺼짐)</value></data>
+  <data name="Msg_ChannelError" xml:space="preserve"><value>{0}: PSU 오류: {1}.</value></data>
+  <data name="Msg_ChannelWarning" xml:space="preserve"><value>{0}: PSU 경고: {1}.</value></data>
+  <data name="Msg_ChannelNormal" xml:space="preserve"><value>{0}: PSU가 정상으로 돌아왔습니다.</value></data>
+  <data name="Msg_DeviceAbnormal" xml:space="preserve"><value>Device가 모든 출력을 막고 있습니다: {0}.</value></data>
+  <data name="Msg_DeviceVerifying" xml:space="preserve"><value>PSU 검증이 진행 중입니다. 끝날 때까지 설정을 받지 않습니다.</value></data>
+  <data name="Msg_DeviceNormal" xml:space="preserve"><value>Device가 다시 동작할 수 있습니다.</value></data>
 </root>

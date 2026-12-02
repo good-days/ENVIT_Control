@@ -62,6 +62,47 @@ public static class StringKeys
     public const string MsgModeChanged = "Msg_ModeChanged";
     public const string MsgLinkLost = "Msg_LinkLost";
 
+    // Continuous area (v00.01.02).
+    public const string MainAll = "Main_All";
+    public const string MsgBrightnessInvalid = "Msg_BrightnessInvalid";
+    public const string MsgBrightnessRejected = "Msg_BrightnessRejected";
+    public const string MsgOutputOnRejected = "Msg_OutputOnRejected";
+    public const string MsgOutputOffRejected = "Msg_OutputOffRejected";
+    public const string MsgAllOnPartly = "Msg_AllOnPartly";
+    public const string MsgAllOffPartly = "Msg_AllOffPartly";
+
+    // Data Save (v00.01.03).
+    public const string SaveConfirmTitle = "Save_ConfirmTitle";
+    public const string SaveConfirmMessage = "Save_ConfirmMessage";
+    public const string MsgSaved = "Msg_Saved";
+    public const string MsgSaveFailed = "Msg_SaveFailed";
+    public const string ReasonFail = "Reason_Fail";
+
+    // PSU state of the channels (v00.01.04).
+    public const string HealthAbnormalVerify = "Health_Abnormal_Verify";
+    public const string HealthAbnormalEmergencyStop = "Health_Abnormal_EmergencyStop";
+    public const string HealthAbnormalBus = "Health_Abnormal_Bus";
+    public const string HealthAbnormalUpdate = "Health_Abnormal_Update";
+    public const string HealthNotUsable = "Health_NotUsable";
+    public const string HealthLost = "Health_Lost";
+    public const string HealthWriteError = "Health_WriteError";
+    public const string HealthVerifyRunning = "Health_VerifyRunning";
+    public const string HealthModuleWarning = "Health_ModuleWarning";
+    public const string MsgChannelError = "Msg_ChannelError";
+    public const string MsgChannelWarning = "Msg_ChannelWarning";
+    public const string MsgChannelNormal = "Msg_ChannelNormal";
+    public const string MsgDeviceAbnormal = "Msg_DeviceAbnormal";
+    public const string MsgDeviceVerifying = "Msg_DeviceVerifying";
+    public const string MsgDeviceNormal = "Msg_DeviceNormal";
+
+    // Why a request did not work.
+    public const string ReasonRange = "Reason_Range";
+    public const string ReasonState = "Reason_State";
+    public const string ReasonUnsupported = "Reason_Unsupported";
+    public const string ReasonRejected = "Reason_Rejected";
+    public const string ReasonNoAnswer = "Reason_NoAnswer";
+    public const string ReasonBadAnswer = "Reason_BadAnswer";
+
     /// <summary>Keys bound in XAML with {l:Tr ...}.</summary>
     public static IReadOnlyList<string> XamlOnly { get; } =
     [
@@ -71,5 +112,6 @@ public static class StringKeys
         "Main_Trigger", "Main_InternalTrigger", "Main_TriggerInput", "Main_TriggerOutput",
         "Main_Continuous", "Main_Strobe", "Main_Sequential",
         "Main_Log", "Main_LogToggleToolTip", "Main_MessageLog", "Main_ProtocolLog",
+        "Main_All", "Main_AllOn", "Main_AllOff", "Main_OutputOn", "Main_OutputLampToolTip", "Main_Saving",
     ];
 }

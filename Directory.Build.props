@@ -1,7 +1,7 @@
 <Project>
   <!-- Common settings for all projects. Version rule: CLAUDE.md section 1. -->
   <PropertyGroup>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <ToolName>ENVIT_Control</ToolName>
     <Product>ENVIT Control</Product>
     <Nullable>enable</Nullable>

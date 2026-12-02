@@ -9,4 +9,7 @@ public interface IConnectionDialogs
 
     /// <summary>Shows a notice the user has to close, for example a refused connection.</summary>
     void ShowNotice(string title, string message);
+
+    /// <summary>Asks before something is done. True when the user agreed.</summary>
+    bool Confirm(string title, string message);
 }

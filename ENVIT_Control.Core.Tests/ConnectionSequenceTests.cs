@@ -22,7 +22,7 @@ public class ConnectionSequenceTests
         Assert.True(result.IsConnected);
         Assert.Equal(AccessMode.User, result.Mode);
         Assert.Equal(DeviceState.Application, result.State);
-        Assert.Equal(new Version(0, 9, 14), result.FirmwareVersion);
+        Assert.Equal(new Version(0, 9, 15), result.FirmwareVersion);
         Assert.Equal(SimulatedDevice.DefaultInfo, result.Info);
         Assert.Equal(OperationMode.Continuous, result.OperationMode);
         Assert.Null(result.FirmwareName);

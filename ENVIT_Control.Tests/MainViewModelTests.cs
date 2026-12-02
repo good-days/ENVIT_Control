@@ -50,7 +50,7 @@ public sealed class MainViewModelTests : IDisposable
         MainViewModel vm = Create(SimulatedDevice.Provisioned(), AccessMode.User, out _);
 
         Assert.Equal($"ENVIT Control {ToolInfo.VersionText}", vm.Title);
-        Assert.Equal("EVSRC-SIM4 (v00.09.14)", vm.DeviceTitle);
+        Assert.Equal("EVSRC-SIM4 (v00.09.15)", vm.DeviceTitle);
         Assert.Equal("COM10", vm.LinkText);
         Assert.False(vm.IsAdmin);
         Assert.False(vm.IsBootloader);
@@ -75,7 +75,7 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Empty(vm.ProtocolLines);
         Assert.True(vm.Features.Continuous);
         Assert.True(vm.Features.TriggerOutput);
-        Assert.False(vm.Features.TriggerInput);     // v00.09.14: shown dimmed (Plan D23)
+        Assert.False(vm.Features.TriggerInput);     // v00.09.15: shown dimmed (Plan D23)
         Assert.False(vm.Features.Strobe);
         Assert.False(vm.Features.Sequential);
     }
@@ -90,7 +90,7 @@ public sealed class MainViewModelTests : IDisposable
         Assert.True(vm.Features.InternalTrigger);
         Assert.True(vm.Features.ProtocolLog);
         Assert.True(vm.Features.LanguageSwitch);
-        Assert.Equal(10, vm.ProtocolLines.Count);       // the five requests of the connection
+        Assert.Equal(16, vm.ProtocolLines.Count);       // the eight requests of the connection
         Assert.Equal(("TX", "F0"), (vm.ProtocolLines[0].Direction, vm.ProtocolLines[0].Hex));
         Assert.Matches(@"^\d{2}:\d{2}:\d{2}\.\d{3}$", vm.ProtocolLines[0].Time);
     }
@@ -138,13 +138,13 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Equal(
             [
                 "Connected to COM10 in User Mode.",
-                "Model EVSRC-SIM4, S/N SIM000001, firmware v00.09.14.",
+                "Model EVSRC-SIM4, S/N SIM000001, firmware v00.09.15.",
                 "LED channels 4, trigger inputs 0, trigger outputs 2, motors 0.",
             ],
             user.Messages.Select(m => m.Text));
         Assert.Equal(user.Messages[^1].Text, user.LastMessage);
         Assert.Equal("Connected to COM10 in Admin Mode.", admin.Messages[0].Text);
-        Assert.Equal("Protocol DLL 0.10.1.", admin.Messages[^1].Text);
+        Assert.Equal("Protocol DLL 0.10.2.", admin.Messages[^1].Text);
     }
 
     [Fact]
@@ -265,12 +265,109 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [Fact]
-    public void DataSaveAndConfiguration_AreNotUsableYet()
+    public void Configuration_IsNotUsableYet()
     {
         MainViewModel vm = Create(SimulatedDevice.Provisioned(), AccessMode.Admin, out _);
 
-        Assert.False(vm.DataSaveCommand.CanExecute(null));
         Assert.False(vm.OpenConfigurationCommand.CanExecute(null));
+    }
+
+    // ---- Data Save (Plan D28, Instruction v00.01.03) ----
+
+    [Theory]
+    [InlineData(AccessMode.User)]
+    [InlineData(AccessMode.Admin)]
+    public async Task DataSave_AfterTheConfirmation_SavesOnceAndTellsTheResult(AccessMode mode)
+    {
+        var device = SimulatedDevice.Provisioned();
+        MainViewModel vm = Create(device, mode, out _);
+        Assert.True(vm.DataSaveCommand.CanExecute(null));
+
+        await vm.DataSaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, device.SaveCount);
+        (string title, string message) = Assert.Single(_dialogs.Confirmations);
+        Assert.Equal("Data Save", title);
+        Assert.Contains("network settings", message);
+        Assert.Contains("brightness", message);
+        Assert.Contains("outputs that are on", message);
+        Assert.Equal("The settings were saved to the device.", vm.Messages[^1].Text);
+        Assert.Equal(Core.Logging.MessageLevel.Info, vm.Messages[^1].Level);
+        Assert.False(vm.IsSaving);
+        Assert.Empty(_dialogs.Notices);
+    }
+
+    [Fact]
+    public async Task DataSave_NotConfirmed_SendsNothing()
+    {
+        var device = SimulatedDevice.Provisioned();
+        MainViewModel vm = Create(device, AccessMode.User, out _);
+        _dialogs.ConfirmAnswer = false;
+        int messages = vm.Messages.Count;
+
+        await vm.DataSaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, device.SaveCount);
+        Assert.DoesNotContain("SaveUserData", device.Calls);
+        Assert.Equal(messages, vm.Messages.Count);
+    }
+
+    [Fact]
+    public async Task DataSave_WhileItRuns_BlocksTheWindow()
+    {
+        var device = SimulatedDevice.Provisioned();
+        MainViewModel vm = Create(device, AccessMode.User, out _);
+        using var release = new ManualResetEventSlim();
+        using var entered = new ManualResetEventSlim();
+        device.Fault = method =>
+        {
+            if (method == "SaveUserData")
+            {
+                entered.Set();
+                release.Wait(Wait);     // the flash write takes a while
+            }
+
+            return null;
+        };
+
+        Task save = vm.DataSaveCommand.ExecuteAsync(null);
+        Assert.True(entered.Wait(Wait));
+
+        Assert.True(vm.IsSaving);
+        Assert.False(vm.IsIdle);
+        Assert.False(vm.DataSaveCommand.CanExecute(null));
+        Assert.False(vm.DisconnectCommand.CanExecute(null));
+
+        release.Set();
+        await save.WaitAsync(Wait);
+        Assert.False(vm.IsSaving);
+        Assert.True(vm.DataSaveCommand.CanExecute(null));
+        Assert.True(vm.DisconnectCommand.CanExecute(null));
+        Assert.Equal(1, device.SaveCount);
+    }
+
+    [Fact]
+    public async Task DataSave_ThatFails_TellsTheUser()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.SaveFails = true;
+        MainViewModel vm = Create(device, AccessMode.User, out _);
+
+        await vm.DataSaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, device.SaveCount);
+        Assert.Equal("Data Save failed (the device tried and failed).", vm.Messages[^1].Text);
+        Assert.Equal(Core.Logging.MessageLevel.Error, vm.Messages[^1].Level);
+        Assert.Equal(("Data Save", "Data Save failed (the device tried and failed)."), Assert.Single(_dialogs.Notices));
+        Assert.False(vm.IsSaving);
+    }
+
+    [Fact]
+    public void DataSave_InTheBootloader_IsNotOffered()
+    {
+        MainViewModel vm = Create(SimulatedDevice.Bootloader(), AccessMode.Admin, out _);
+
+        Assert.False(vm.DataSaveCommand.CanExecute(null));
     }
 
     // ---- language (Plan D17) ----

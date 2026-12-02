@@ -31,13 +31,13 @@ internal sealed class VirtualDevice : IEnvitTransport, IDisposable
 
     // ---- what the tests set ----
 
-    public byte[] Version { get; set; } = [0, 9, 14];
+    public byte[] Version { get; set; } = [0, 9, 15];
 
     public string FirmwareName { get; set; } = "PSU_MAIN_APP";
 
     public bool IsBootloader => FirmwareName == "PSU_MAIN_BL";
 
-    /// <summary>False: an application older than v00.09.14.</summary>
+    /// <summary>False: an application older than v00.09.15.</summary>
     public bool KnowsDeviceInfo { get; set; } = true;
 
     public string ModelName { get; set; } = "EVSRC-VIRTUAL";
@@ -59,6 +59,44 @@ internal sealed class VirtualDevice : IEnvitTransport, IDisposable
     public byte[] MasterKey { get; set; } = "VIRTUAL-KEY"u8.ToArray();
 
     public bool Unlocked { get; set; }
+
+    /// <summary>Continuous brightness per channel.</summary>
+    public ushort[] Brightness { get; } = new ushort[32];
+
+    /// <summary>Channels requested on. The outputs follow at once here.</summary>
+    public uint OnRequested { get; set; }
+
+    /// <summary>Channels on. Null: the same as <see cref="OnRequested"/>.</summary>
+    public uint? OnActualOverride { get; set; }
+
+    public uint OnActual => OnActualOverride ?? OnRequested;
+
+    /// <summary>0 idle, 1 running, 2 done.</summary>
+    public byte VerifyState { get; set; } = 2;
+
+    public uint Lost { get; set; }
+
+    public uint Fault { get; set; }
+
+    /// <summary>0 operable, 1 verify, 2 emergency stop, 3 bus, 4 update.</summary>
+    public byte Abnormal { get; set; }
+
+    /// <summary>Channels with a write that has not ended.</summary>
+    public uint Pending { get; set; }
+
+    /// <summary>Channels with a module warning.</summary>
+    public uint Warn { get; set; }
+
+    /// <summary>Last write error per channel (0 none, 1 nack, 2 bus, 3 readback, 4 stall, 5 lost, 7 CML).</summary>
+    public byte[] WriteErrors { get; } = new byte[32];
+
+    /// <summary>True: the 48 byte output state of firmware v00.09.14.</summary>
+    public bool OldOutputState { get; set; }
+
+    public int SaveCount { get; private set; }
+
+    /// <summary>The save fails with this flash status (NAK 0x06 + status).</summary>
+    public byte? SaveFault { get; set; }
 
     /// <summary>The next request gets no response.</summary>
     public bool DropNextResponse { get; set; }
@@ -253,9 +291,220 @@ internal sealed class VirtualDevice : IEnvitTransport, IDisposable
             case 0x71:
                 return read ? Ok(Encoding.ASCII.GetBytes(FirmwareName)) : No(0x02);
 
+            case 0xCC:
+                return IsBootloader ? No(0x01) : ContBright(read, p);
+
+            case 0xCD:
+                return IsBootloader ? No(0x01) : ContOnOff(read, p);
+
+            case 0x99:
+                if (IsBootloader)
+                {
+                    return No(0x01);
+                }
+
+                return read ? Ok(Masks(OnRequested, OnActual)) : No(0x02);
+
+            case 0x9B:
+                if (IsBootloader)
+                {
+                    return No(0x01);
+                }
+
+                return read ? Ok(OutputState()) : No(0x02);
+
+            case 0x97:
+                if (IsBootloader)
+                {
+                    return No(0x01);
+                }
+
+                return read ? Ok(PsState()) : No(0x02);
+
+            case 0xFF:
+                if (IsBootloader)
+                {
+                    return No(0x01);
+                }
+
+                if (read)
+                {
+                    return No(0x02);        // the status read is not used by the program yet
+                }
+
+                if (SaveFault is { } fault)
+                {
+                    return (false, [0x06, fault]);
+                }
+
+                SaveCount++;
+                return Ok();
+
             default:
                 return No(0x01);
         }
+    }
+
+    /// <summary>0xCC: ENQ without payload = brt u16 of every LED channel; ENQ [ch] = [ch][brt]; SOH [ch][brt] = the
+    /// same answer after the change, channel 0xFF = every channel (firmware proto_app_led_handler.c).</summary>
+    private (bool, byte[]) ContBright(bool read, byte[] p)
+    {
+        if (read)
+        {
+            if (p.Length == 0)
+            {
+                return Ok(BrightAll());
+            }
+
+            if (p.Length != 1)
+            {
+                return No(0x03);
+            }
+
+            return p[0] < 32 ? Ok(BrightOne(p[0])) : No(0x04);
+        }
+
+        if (p.Length != 3)
+        {
+            return No(0x03);
+        }
+
+        byte ch = p[0];
+        ushort brt = BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(1));
+        if ((ch >= 32 && ch != 0xFF) || brt > 1023)
+        {
+            return No(0x04);
+        }
+
+        OperationMode = 0;
+        if (ch == 0xFF)
+        {
+            if (LedChannels == 0)
+            {
+                return No(0x05);
+            }
+
+            for (int c = 0; c < LedChannels; c++)
+            {
+                Brightness[c] = brt;
+            }
+
+            return Ok(BrightAll());
+        }
+
+        if (ch >= LedChannels)
+        {
+            return No(0x04);        // no model known for the channel
+        }
+
+        Brightness[ch] = brt;
+        return Ok(BrightOne(ch));
+    }
+
+    /// <summary>0xCD: ENQ [ch] and SOH [ch][on] answer [ch][on_req][on_act].</summary>
+    private (bool, byte[]) ContOnOff(bool read, byte[] p)
+    {
+        if (read)
+        {
+            if (p.Length != 1)
+            {
+                return No(0x03);
+            }
+
+            return p[0] < 32 ? Ok(OnOff(p[0])) : No(0x04);
+        }
+
+        if (p.Length != 2)
+        {
+            return No(0x03);
+        }
+
+        if (p[0] >= 32 || p[1] > 1)
+        {
+            return No(0x04);
+        }
+
+        OperationMode = 0;
+        uint bit = 1u << p[0];
+        if (p[1] == 1 && (Abnormal != 0 || p[0] >= LedChannels))
+        {
+            return No(0x05);
+        }
+
+        OnRequested = p[1] == 1 ? OnRequested | bit : OnRequested & ~bit;
+        return Ok(OnOff(p[0]));
+    }
+
+    private byte[] BrightOne(byte ch)
+    {
+        var p = new byte[3];
+        p[0] = ch;
+        BinaryPrimitives.WriteUInt16LittleEndian(p.AsSpan(1), Brightness[ch]);
+        return p;
+    }
+
+    private byte[] BrightAll()
+    {
+        var p = new byte[LedChannels * 2];
+        for (int c = 0; c < LedChannels; c++)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(p.AsSpan(c * 2), Brightness[c]);
+        }
+
+        return p;
+    }
+
+    private byte[] OnOff(byte ch) =>
+        [ch, (byte)((OnRequested >> ch) & 1), (byte)((OnActual >> ch) & 1)];
+
+    private static byte[] Masks(uint first, uint second)
+    {
+        var p = new byte[8];
+        BinaryPrimitives.WriteUInt32LittleEndian(p, first);
+        BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(4), second);
+        return p;
+    }
+
+    /// <summary>0x9B answer: on_req, on_act, pending, error (u32 each), err[32], and warn u32 since firmware
+    /// v00.09.15 (52 bytes). <see cref="OldOutputState"/> answers the 48 bytes of v00.09.14.</summary>
+    private byte[] OutputState()
+    {
+        var p = new byte[OldOutputState ? 48 : 52];
+        BinaryPrimitives.WriteUInt32LittleEndian(p, OnRequested);
+        BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(4), OnActual);
+        BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(8), Pending);
+        uint error = 0;
+        for (int c = 0; c < 32; c++)
+        {
+            p[16 + c] = WriteErrors[c];
+            if (WriteErrors[c] != 0)
+            {
+                error |= 1u << c;
+            }
+        }
+
+        BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(12), error);
+        if (!OldOutputState)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(48), Warn);
+        }
+
+        return p;
+    }
+
+    /// <summary>0x97 answer, 19 bytes (firmware ProtoAppPs_State_t).</summary>
+    private byte[] PsState()
+    {
+        var p = new byte[19];
+        p[0] = VerifyState;
+        p[1] = 0;                                                   // result OK
+        p[4] = (byte)(Abnormal == 0 ? 1 : 0);                       // ginh released
+        BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(5), LedChannels >= 32 ? uint.MaxValue : (1u << LedChannels) - 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(9), Lost);
+        BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(13), Fault);
+        p[17] = 0x03;                                               // SMPS configured and present
+        p[18] = Abnormal;
+        return p;
     }
 
     /// <summary>0xF3 answer, 56 bytes (firmware ProtoAppSys_DevInfo_t).</summary>

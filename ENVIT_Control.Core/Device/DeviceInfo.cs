@@ -30,8 +30,10 @@ public sealed record DeviceInfo(
     byte ModeDefined,
     int BrightnessMax)
 {
-    /// <summary>Firmware version that added the device information read (Plan section 4.1).</summary>
-    public static Version MinimumFirmware { get; } = new(0, 9, 14);
+    /// <summary>Oldest application the program works with (Plan section 4.1): v00.09.15 answers the output state
+    /// with the warning mask, which the protocol DLL 0.10.2 needs. The device information read came with
+    /// v00.09.14.</summary>
+    public static Version MinimumFirmware { get; } = new(0, 9, 15);
 
     /// <summary>False for a device without factory data (Plan D8).</summary>
     public bool IsProvisioned => LedChannels >= 1;

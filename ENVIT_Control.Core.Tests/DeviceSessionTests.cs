@@ -83,7 +83,7 @@ public class DeviceSessionTests
         Assert.Equal([Link], connector.Opened);
         Assert.Equal(AccessMode.User, session.Mode);
         Assert.Equal(DeviceState.Application, session.State);
-        Assert.Equal(new Version(0, 9, 14), session.FirmwareVersion);
+        Assert.Equal(new Version(0, 9, 15), session.FirmwareVersion);
         Assert.Equal(SimulatedDevice.DefaultInfo, session.Info);
         Assert.Equal(OperationMode.Continuous, session.OperationMode);
         Assert.Null(session.FirmwareName);
@@ -103,7 +103,7 @@ public class DeviceSessionTests
         Assert.Equal(AccessMode.Admin, session.Mode);
         Assert.Equal(FirmwareNames.Application, session.FirmwareName);
         Assert.True(session.Features.ProtocolLog);
-        Assert.Equal(10, session.ProtocolLog.Count);    // five requests, each sent and received
+        Assert.Equal(16, session.ProtocolLog.Count);    // eight requests, each sent and received
         Assert.Equal("TX", session.ProtocolLog.Snapshot()[0].Direction);
         Assert.Equal("F0", session.ProtocolLog.Snapshot()[0].HexText);
     }

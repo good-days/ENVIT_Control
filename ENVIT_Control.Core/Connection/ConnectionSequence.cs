@@ -81,6 +81,15 @@ public static class ConnectionSequence
             }
 
             result = result with { Info = info };
+
+            // An application that knows the device information but is older than the program needs: its output
+            // state has another length, which the protocol DLL does not read (Plan section 4.1).
+            if (result.FirmwareVersion < DeviceInfo.MinimumFirmware)
+            {
+                return Refuse(device, result, unlockedHere,
+                    mode == AccessMode.Admin ? RefusalReason.FirmwareTooOld : RefusalReason.UnsupportedFirmware);
+            }
+
             if (!info.IsProvisioned)
             {
                 return Refuse(device, result, unlockedHere, RefusalReason.NotProvisioned);
