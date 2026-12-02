@@ -88,9 +88,10 @@ public partial class TriggerOutputChannelViewModel : ObservableObject
     private string _burstText;
 
     internal TriggerOutputChannelViewModel(
-        TriggerOutputViewModel owner, string label, TriggerOutputSettings applied,
+        TriggerOutputViewModel owner, string label, TriggerOutputSettings applied, TriggerOutputCounters counters,
         IReadOnlyList<ChoiceOption<int>> sources, IReadOnlyList<ChoiceOption<RetriggerMode>> retriggers)
     {
+        Counters = counters;
         _owner = owner;
         Output = applied.Output;
         Label = label;
@@ -125,8 +126,16 @@ public partial class TriggerOutputChannelViewModel : ObservableObject
 
     /// <summary>True while a request of this output is on its way.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(RevertCommand), nameof(ToggleOutputCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(RevertCommand), nameof(ToggleOutputCommand), nameof(ClearCountersCommand))]
     private bool _isBusy;
+
+    /// <summary>Counters of the output as the device last answered them (Instruction v00.02.03).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLate))]
+    private TriggerOutputCounters _counters;
+
+    /// <summary>The device handled a timer late: the counter that should stay 0 is not 0.</summary>
+    public bool HasLate => Counters.Late > 0;
 
     /// <summary>What the present settings of the device lead to, for the mark next to the name. Empty: nothing to
     /// tell.</summary>
@@ -235,6 +244,10 @@ public partial class TriggerOutputChannelViewModel : ObservableObject
     /// <summary>On button: asks for the other state at once. Settings that wait for Apply stay on the screen.</summary>
     [RelayCommand(CanExecute = nameof(CanToggle))]
     private Task ToggleOutputAsync() => _owner.SwitchAsync(this, !IsRequested);
+
+    /// <summary>Clear: sets the counters of this output to 0 on the device. A running burst goes on.</summary>
+    [RelayCommand(CanExecute = nameof(CanToggle))]
+    private Task ClearCountersAsync() => _owner.ClearAsync(this);
 
     /// <summary>
     /// Shows what the device uses. A setting the user has changed and not sent stays as typed, unless
@@ -354,13 +367,20 @@ public sealed partial class TriggerOutputViewModel : ObservableObject, IDisposab
         _retriggers.Add(new ChoiceOption<RetriggerMode>(RetriggerMode.Restart, () => _loc[StringKeys.TrigRetriggerRestart]));
         _retriggers.Add(new ChoiceOption<RetriggerMode>(RetriggerMode.Ignore, () => _loc[StringKeys.TrigRetriggerIgnore]));
 
+        IReadOnlyList<TriggerOutputCounters> counters = session.TriggerCounters;
         Outputs = [.. settings.Select(s => new TriggerOutputChannelViewModel(
-            this, _loc.Format(StringKeys.MainChannelOut, s.Output + 1), s, _sources, _retriggers))];
+            this, _loc.Format(StringKeys.MainChannelOut, s.Output + 1), s,
+            counters.ElementAtOrDefault(s.Output) ?? TriggerOutputCounters.Zero(s.Output), _sources, _retriggers))];
 
         session.TriggerOutputsChanged += OnDeviceChanged;
         session.InternalTriggerChanged += OnDeviceChanged;
+        session.TriggerCountersChanged += OnCountersChanged;
         _loc.PropertyChanged += OnLanguageChanged;
         ShowNotices(log: true);
+        foreach (TriggerOutputChannelViewModel output in Outputs.Where(o => o.HasLate))
+        {
+            _log(MessageLevel.Warning, _loc.Format(StringKeys.MsgCountersLate, output.Label, output.Counters.Late));
+        }
     }
 
     internal DeviceSession Session { get; }
@@ -377,6 +397,7 @@ public sealed partial class TriggerOutputViewModel : ObservableObject, IDisposab
         _disposed = true;
         Session.TriggerOutputsChanged -= OnDeviceChanged;
         Session.InternalTriggerChanged -= OnDeviceChanged;
+        Session.TriggerCountersChanged -= OnCountersChanged;
         _loc.PropertyChanged -= OnLanguageChanged;
     }
 
@@ -417,6 +438,35 @@ public sealed partial class TriggerOutputViewModel : ObservableObject, IDisposab
         finally
         {
             output.IsBusy = false;
+        }
+    }
+
+    internal async Task ClearAsync(TriggerOutputChannelViewModel output)
+    {
+        output.IsBusy = true;
+        try
+        {
+            ShowCounters(output, await Session.ClearTriggerCountersAsync(output.Output));
+        }
+        catch (DeviceException ex)
+        {
+            ReportFailure(StringKeys.MsgCountersClearFailed, output.Label, ex);
+        }
+        finally
+        {
+            output.IsBusy = false;
+        }
+    }
+
+    /// <summary>Shows the counters of an output. The Late counter should stay 0: the Message Log gets a line when
+    /// it leaves 0.</summary>
+    private void ShowCounters(TriggerOutputChannelViewModel output, TriggerOutputCounters counters)
+    {
+        bool lateBegins = counters.Late > 0 && !output.HasLate;
+        output.Counters = counters;
+        if (lateBegins)
+        {
+            _log(MessageLevel.Warning, _loc.Format(StringKeys.MsgCountersLate, output.Label, counters.Late));
         }
     }
 
@@ -482,6 +532,23 @@ public sealed partial class TriggerOutputViewModel : ObservableObject, IDisposab
         if (!Outputs.Any(o => o.IsBusy))
         {
             ShowNotices(log: true);
+        }
+    });
+
+    private void OnCountersChanged(object? sender, EventArgs e) => _post(() =>
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        IReadOnlyList<TriggerOutputCounters> counters = Session.TriggerCounters;
+        foreach (TriggerOutputChannelViewModel output in Outputs)
+        {
+            if (output.Output < counters.Count && counters[output.Output] != output.Counters)
+            {
+                ShowCounters(output, counters[output.Output]);
+            }
         }
     });
 

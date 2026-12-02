@@ -139,4 +139,21 @@ Recovery 상태의 Device는 Master Key만 받습니다.</value></data>
   <data name="Trig_DelayToolTip" xml:space="preserve"><value>Trigger에서 첫 Pulse까지의 시간, 0.0 ~ 6553.5 µs</value></data>
   <data name="Trig_PulseToolTip" xml:space="preserve"><value>Pulse가 High인 시간, 0.1 ~ 6553.5 µs. Pulse는 Delay + Pulse마다 되풀이됩니다.</value></data>
   <data name="Trig_BurstToolTip" xml:space="preserve"><value>Trigger 한 번의 Pulse 수, 1 ~ 65535</value></data>
+  <data name="Msg_CountersClearFailed" xml:space="preserve"><value>{0}: Counter를 지울 수 없습니다({1}).</value></data>
+  <data name="Msg_CountersLate" xml:space="preserve"><value>{0}: Device가 Timer 처리 지연을 알립니다(Late {1}). Pulse의 시간이 어긋났을 수 있습니다.</value></data>
+  <data name="Trig_Fire" xml:space="preserve"><value>Fire</value></data>
+  <data name="Trig_Done" xml:space="preserve"><value>Done</value></data>
+  <data name="Trig_Drop" xml:space="preserve"><value>Drop</value></data>
+  <data name="Trig_Restart" xml:space="preserve"><value>Restart</value></data>
+  <data name="Trig_Abort" xml:space="preserve"><value>Abort</value></data>
+  <data name="Trig_Late" xml:space="preserve"><value>Late</value></data>
+  <data name="Trig_Clear" xml:space="preserve"><value>지우기</value></data>
+  <data name="Trig_ClearToolTip" xml:space="preserve"><value>이 Output의 Counter를 0으로 합니다. 진행 중인 Burst는 계속됩니다.</value></data>
+  <data name="Trig_BusyToolTip" xml:space="preserve"><value>Burst가 도는 동안 켜짐</value></data>
+  <data name="Trig_FireToolTip" xml:space="preserve"><value>시작한 Burst 수(다시 시작 포함)</value></data>
+  <data name="Trig_DoneToolTip" xml:space="preserve"><value>끝까지 낸 Burst 수</value></data>
+  <data name="Trig_DropToolTip" xml:space="preserve"><value>Burst가 도는 동안 버린 Trigger 수(무시)</value></data>
+  <data name="Trig_RestartToolTip" xml:space="preserve"><value>끝나기 전에 다시 시작한 횟수(다시 시작)</value></data>
+  <data name="Trig_AbortToolTip" xml:space="preserve"><value>설정을 바꿔 중단된 Burst 수</value></data>
+  <data name="Trig_LateToolTip" xml:space="preserve"><value>Device의 Timer 처리 지연 횟수. 0이어야 합니다.</value></data>
 </root>

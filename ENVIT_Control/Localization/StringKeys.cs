@@ -114,6 +114,10 @@ public static class StringKeys
     public const string TrigOutlastsRestart = "Trig_OutlastsRestart";
     public const string TrigOutlastsIgnore = "Trig_OutlastsIgnore";
 
+    // Trigger Output counters (v00.02.03). {0} = output name.
+    public const string MsgCountersClearFailed = "Msg_CountersClearFailed";
+    public const string MsgCountersLate = "Msg_CountersLate";
+
     /// <summary>Keys bound in XAML with {l:Tr ...}.</summary>
     public static IReadOnlyList<string> XamlOnly { get; } =
     [
@@ -125,5 +129,6 @@ public static class StringKeys
         "Main_Log", "Main_LogToggleToolTip", "Main_MessageLog", "Main_ProtocolLog",
         "Main_All", "Main_AllOn", "Main_AllOff", "Main_OutputOn", "Main_OutputLampToolTip", "Main_Saving",
         "Trig_Source", "Trig_Retrigger", "Trig_Delay", "Trig_Pulse", "Trig_Burst", "Trig_Apply", "Trig_Revert", "Trig_ApplyToolTip", "Trig_RevertToolTip", "Trig_DelayToolTip", "Trig_PulseToolTip", "Trig_BurstToolTip",
+        "Trig_Fire", "Trig_Done", "Trig_Drop", "Trig_Restart", "Trig_Abort", "Trig_Late", "Trig_Clear", "Trig_ClearToolTip", "Trig_BusyToolTip", "Trig_FireToolTip", "Trig_DoneToolTip", "Trig_DropToolTip", "Trig_RestartToolTip", "Trig_AbortToolTip", "Trig_LateToolTip",
     ];
 }

@@ -8,7 +8,7 @@
         Icon="/ENVIT_Control;component/Assets/icon.png"
         Style="{StaticResource Window.Base}"
         WindowStartupLocation="CenterScreen"
-        Width="1040" Height="800" MinWidth="900" MinHeight="560">
+        Width="1040" Height="840" MinWidth="900" MinHeight="560">
     <!-- Main Window frame (Plan section 7.2, UI draft slides 2 and 3). The areas are built from the channel counts
          and modes the device answered; the controls of each area come with its phase (Plan section 11). -->
     <Window.Resources>
@@ -182,8 +182,14 @@
             </Style.Triggers>
         </Style>
 
-        <!-- One Trigger Output: name, On button; source and retrigger; delay and pulse; burst and Apply. The On
-             button is sent at once, the other settings with Apply (Plan D30, D31). -->
+        <!-- A counter of a Trigger Output: its name and the number the device answered. -->
+        <Style x:Key="Counter.Text" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Margin" Value="0,0,10,2" />
+        </Style>
+
+        <!-- One Trigger Output: name, On button; source and retrigger; delay and pulse; burst and Apply; counters.
+             The On button is sent at once, the other settings with Apply (Plan D30, D31). -->
         <DataTemplate x:Key="Trigger.Output">
             <StackPanel Margin="0,0,10,0">
                 <DockPanel LastChildFill="False">
@@ -242,6 +248,57 @@
                                 Command="{Binding ApplyCommand}" MinHeight="24" Padding="4,1" Margin="2,0,0,0" />
                     </UniformGrid>
                 </Grid>
+                <!-- Counters as the device answers them: read while the output is on (Plan section 5.3). -->
+                <DockPanel Margin="0,6,0,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Base}" Content="{l:Tr Trig_Clear}"
+                            ToolTip="{l:Tr Trig_ClearToolTip}" Command="{Binding ClearCountersCommand}"
+                            MinHeight="20" Padding="6,0" FontSize="11" Margin="4,0,0,0" VerticalAlignment="Top" />
+                    <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Margin="0,2,6,0" VerticalAlignment="Top"
+                             ToolTip="{l:Tr Trig_BusyToolTip}">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="{StaticResource Brush.Disabled}" />
+                                <Setter Property="Stroke" Value="{StaticResource Brush.InputBorder}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Counters.Busy}" Value="True">
+                                        <Setter Property="Fill" Value="{StaticResource Brush.Ok}" />
+                                        <Setter Property="Stroke" Value="{StaticResource Brush.Ok}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <WrapPanel>
+                        <TextBlock Style="{StaticResource Counter.Text}" ToolTip="{l:Tr Trig_FireToolTip}">
+                            <Run Text="{l:Tr Trig_Fire}" Foreground="{StaticResource Brush.TextMuted}" /><Run Text=" " /><Run Text="{Binding Counters.Fire, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Counter.Text}" ToolTip="{l:Tr Trig_DoneToolTip}">
+                            <Run Text="{l:Tr Trig_Done}" Foreground="{StaticResource Brush.TextMuted}" /><Run Text=" " /><Run Text="{Binding Counters.Done, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Counter.Text}" ToolTip="{l:Tr Trig_DropToolTip}">
+                            <Run Text="{l:Tr Trig_Drop}" Foreground="{StaticResource Brush.TextMuted}" /><Run Text=" " /><Run Text="{Binding Counters.Drop, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Counter.Text}" ToolTip="{l:Tr Trig_RestartToolTip}">
+                            <Run Text="{l:Tr Trig_Restart}" Foreground="{StaticResource Brush.TextMuted}" /><Run Text=" " /><Run Text="{Binding Counters.Restart, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Counter.Text}" ToolTip="{l:Tr Trig_AbortToolTip}">
+                            <Run Text="{l:Tr Trig_Abort}" Foreground="{StaticResource Brush.TextMuted}" /><Run Text=" " /><Run Text="{Binding Counters.Abort, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock ToolTip="{l:Tr Trig_LateToolTip}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Counter.Text}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasLate}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                            <Run Text="{l:Tr Trig_Late}" /><Run Text=" " /><Run Text="{Binding Counters.Late, Mode=OneWay}" />
+                        </TextBlock>
+                    </WrapPanel>
+                </DockPanel>
             </StackPanel>
         </DataTemplate>
 
@@ -362,9 +419,9 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="5*" MinHeight="96" />
+                <RowDefinition Height="2*" MinHeight="96" />
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="8*" MinHeight="150" />
+                <RowDefinition Height="3*" MinHeight="150" />
             </Grid.RowDefinitions>
 
             <!-- Recovery mode: only the firmware update, in the Configuration Window (Plan D8). -->

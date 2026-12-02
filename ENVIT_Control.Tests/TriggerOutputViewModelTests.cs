@@ -236,7 +236,7 @@ public sealed class TriggerOutputViewModelTests : IDisposable
 
         var wanted = new TriggerOutputSettings(1, true, 0, RetriggerMode.Ignore, 255, 1000, 7);
         Assert.Equal([wanted], device.TriggerSets);                                // one request, the output stays on
-        Assert.Equal(["SetTriggerOutput"], device.Calls.Skip(calls));
+        Assert.Equal(["SetTriggerOutput", "GetTriggerCounters"], device.Calls.Skip(calls));     // then the counters of that output
         Assert.Equal(wanted, output.Applied);
         Assert.Equal(wanted, session.TriggerOutputs[1]);
         Assert.Equal(("25.5", "100.0", "7"), (output.DelayText, output.PulseText, output.BurstText));
@@ -340,7 +340,7 @@ public sealed class TriggerOutputViewModelTests : IDisposable
         Assert.True(output.IsRequested);
         Assert.True(device.TriggerOutputs[0].On);
         Assert.True(session.TriggerOutputs[0].On);
-        Assert.Equal(["SetTriggerOutputOn"], device.Calls.Skip(calls));
+        Assert.Equal(["SetTriggerOutputOn", "GetTriggerCounters"], device.Calls.Skip(calls));
         Assert.Equal(10, device.TriggerOutputs[0].Delay);          // the edit was not sent
         Assert.Equal(("50", EditState.Edited), (output.DelayText, output.DelayState));
 
@@ -454,6 +454,155 @@ public sealed class TriggerOutputViewModelTests : IDisposable
 
         Assert.True(vm.Outputs[1].HasNotice);
         Assert.StartsWith("OUT 2: A burst takes 20.0 µs and the internal trigger comes every 10.0 µs", Assert.Single(Messages()));
+    }
+
+    // ---- counters (Instruction v00.02.03) ----
+
+    private static readonly SessionOptions Fast = new() { PollInterval = TimeSpan.FromMilliseconds(10) };
+
+    private static async Task Until(Func<bool> reached)
+    {
+        DateTime end = DateTime.UtcNow + Wait;
+        while (!reached())
+        {
+            Assert.True(DateTime.UtcNow < end, "The state was not reached in time.");
+            await Task.Delay(10);
+        }
+    }
+
+    [Fact]
+    public void Counters_StartWithWhatTheDeviceAnswered()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.PresetCounters(new TriggerOutputCounters(1, Fire: 9, Drop: 1, Restart: 2, Done: 6, Late: 0, Abort: 1, Busy: true));
+
+        TriggerOutputViewModel vm = Create(device, out _);
+
+        Assert.Equal(TriggerOutputCounters.Zero(0), vm.Outputs[0].Counters);
+        Assert.Equal(new TriggerOutputCounters(1, 9, 1, 2, 6, 0, 1, true), vm.Outputs[1].Counters);
+        Assert.All(vm.Outputs, o => Assert.False(o.HasLate));
+        Assert.All(vm.Outputs, o => Assert.True(o.ClearCountersCommand.CanExecute(null)));
+        Assert.Empty(Messages());
+    }
+
+    [Fact]
+    public async Task Counters_OfAnOutputThatIsOn_FollowTheDevice()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.PresetTrigger(Settings(output: 1, on: true));
+        var session = new SessionConnector(new FakeConnector(device), Fast).Connect(new SerialLink("COM10"), AccessMode.User).Session!;
+        var vm = new TriggerOutputViewModel(session, action => action(), (_, _) => { });
+        _cleanup.Add(vm);
+        _cleanup.Add(session);
+        session.Start();
+
+        device.PresetCounters(new TriggerOutputCounters(1, 40, 0, 0, 39, 0, 0, true));
+        device.PresetCounters(new TriggerOutputCounters(0, 7, 0, 0, 7, 0, 0, false));      // OUT 1 is off: not read
+        await Until(() => vm.Outputs[1].Counters.Fire == 40);
+
+        Assert.True(vm.Outputs[1].Counters.Busy);
+        Assert.Equal(TriggerOutputCounters.Zero(0), vm.Outputs[0].Counters);
+        Assert.Contains("GetTriggerCounters", device.Calls);
+    }
+
+    [Fact]
+    public async Task Counters_AfterASet_ShowTheBurstTheSetStopped()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.PresetTrigger(Settings(on: true));
+        device.PresetCounters(new TriggerOutputCounters(0, 5, 0, 0, 4, 0, 0, Busy: true));
+        TriggerOutputViewModel vm = Create(device, out _);
+        TriggerOutputChannelViewModel output = vm.Outputs[0];
+
+        output.BurstText = "2";
+        await Apply(output);
+
+        // Not polled here: the read right after the set brings the counters.
+        Assert.Equal(new TriggerOutputCounters(0, 5, 0, 0, 4, 0, Abort: 1, Busy: false), output.Counters);
+
+        // Switching off: read once more, the last value of an output that is off.
+        device.PresetCounters(new TriggerOutputCounters(0, 6, 0, 0, 4, 0, 1, Busy: true));
+        await Toggle(output);
+        Assert.Equal(new TriggerOutputCounters(0, 6, 0, 0, 4, 0, Abort: 2, Busy: false), output.Counters);
+    }
+
+    [Fact]
+    public async Task Clear_SetsTheCountersOfThatOutputToZero()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.PresetCounters(new TriggerOutputCounters(0, 9, 8, 7, 6, 0, 4, Busy: true));
+        device.PresetCounters(new TriggerOutputCounters(1, 3, 0, 0, 3, 0, 0, Busy: false));
+        TriggerOutputViewModel vm = Create(device, out DeviceSession session);
+        int calls = device.Calls.Count;
+        vm.Outputs[0].DelayText = "50";
+
+        await vm.Outputs[0].ClearCountersCommand.ExecuteAsync(null).WaitAsync(Wait);
+
+        Assert.Equal(TriggerOutputCounters.Zero(0) with { Busy = true }, vm.Outputs[0].Counters);      // the burst goes on
+        Assert.Equal(3u, vm.Outputs[1].Counters.Fire);
+        Assert.Equal(vm.Outputs[0].Counters, session.TriggerCounters[0]);
+        Assert.Equal(["ClearTriggerCounters"], device.Calls.Skip(calls));
+        Assert.Equal(EditState.Edited, vm.Outputs[0].DelayState);       // the edits stay
+        Assert.Empty(device.TriggerSets);
+        Assert.Empty(Messages());
+    }
+
+    [Fact]
+    public async Task Clear_Failed_KeepsTheCountersAndWritesTheCause()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.PresetCounters(new TriggerOutputCounters(0, 9, 0, 0, 9, 0, 0, Busy: false));
+        TriggerOutputViewModel vm = Create(device, out _);
+        device.Fault = method => method == "ClearTriggerCounters" ? new DeviceException(DeviceFailure.Timeout, 0xA9, "timeout") : null;
+
+        await vm.Outputs[0].ClearCountersCommand.ExecuteAsync(null).WaitAsync(Wait);
+
+        Assert.Equal(9u, vm.Outputs[0].Counters.Fire);
+        Assert.Equal(["OUT 1: the counters could not be cleared (no answer from the device)."], Messages());
+        Assert.False(vm.Outputs[0].IsBusy);
+    }
+
+    [Fact]
+    public async Task Late_IsMarkedAndToldWhenItLeavesZero()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.PresetTrigger(Settings(on: true));
+        TriggerOutputViewModel vm = Create(device, out DeviceSession session);
+        TriggerOutputChannelViewModel output = vm.Outputs[0];
+        Assert.False(output.HasLate);
+
+        device.PresetCounters(new TriggerOutputCounters(0, 10, 0, 0, 10, Late: 1, 0, false));
+        await session.SetTriggerOutputOnAsync(0, true).WaitAsync(Wait);         // brings the counters
+        await Until(() => output.HasLate);
+
+        const string line = "OUT 1: the device reports late timer handling (Late 1). The pulses may be off their time.";
+        Assert.Equal([line], Messages());
+        Assert.Equal(MessageLevel.Warning, _log[0].Level);
+
+        // More of it is not told again; after a clear it is.
+        device.PresetCounters(new TriggerOutputCounters(0, 20, 0, 0, 20, Late: 5, 0, false));
+        await session.SetTriggerOutputOnAsync(0, true).WaitAsync(Wait);
+        await Until(() => output.Counters.Late == 5);
+        Assert.Single(Messages());
+
+        await output.ClearCountersCommand.ExecuteAsync(null).WaitAsync(Wait);
+        Assert.False(output.HasLate);
+        device.PresetCounters(new TriggerOutputCounters(0, 1, 0, 0, 1, Late: 1, 0, false));
+        await session.SetTriggerOutputOnAsync(0, true).WaitAsync(Wait);
+        await Until(() => output.HasLate);
+        Assert.Equal(2, Messages().Length);
+    }
+
+    [Fact]
+    public void Late_AtConnection_IsToldOnce()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.PresetCounters(new TriggerOutputCounters(1, 10, 0, 0, 10, Late: 3, 0, false));
+
+        TriggerOutputViewModel vm = Create(device, out _);
+
+        Assert.True(vm.Outputs[1].HasLate);
+        Assert.Equal(["OUT 2: the device reports late timer handling (Late 3). The pulses may be off their time."], Messages());
     }
 
     // ---- language ----

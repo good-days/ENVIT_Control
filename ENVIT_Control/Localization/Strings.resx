@@ -139,4 +139,21 @@ Saved: network settings, PSU targets, brightness, calibration, output restore se
   <data name="Trig_DelayToolTip" xml:space="preserve"><value>Time from the trigger to the first pulse, 0.0 to 6553.5 µs</value></data>
   <data name="Trig_PulseToolTip" xml:space="preserve"><value>High time of a pulse, 0.1 to 6553.5 µs. The pulses repeat every delay + pulse.</value></data>
   <data name="Trig_BurstToolTip" xml:space="preserve"><value>Pulses per trigger, 1 to 65535</value></data>
+  <data name="Msg_CountersClearFailed" xml:space="preserve"><value>{0}: the counters could not be cleared ({1}).</value></data>
+  <data name="Msg_CountersLate" xml:space="preserve"><value>{0}: the device reports late timer handling (Late {1}). The pulses may be off their time.</value></data>
+  <data name="Trig_Fire" xml:space="preserve"><value>Fire</value></data>
+  <data name="Trig_Done" xml:space="preserve"><value>Done</value></data>
+  <data name="Trig_Drop" xml:space="preserve"><value>Drop</value></data>
+  <data name="Trig_Restart" xml:space="preserve"><value>Restart</value></data>
+  <data name="Trig_Abort" xml:space="preserve"><value>Abort</value></data>
+  <data name="Trig_Late" xml:space="preserve"><value>Late</value></data>
+  <data name="Trig_Clear" xml:space="preserve"><value>Clear</value></data>
+  <data name="Trig_ClearToolTip" xml:space="preserve"><value>Sets the counters of this output to 0. A burst that is running goes on.</value></data>
+  <data name="Trig_BusyToolTip" xml:space="preserve"><value>Lit while a burst runs</value></data>
+  <data name="Trig_FireToolTip" xml:space="preserve"><value>Bursts started, restarts included</value></data>
+  <data name="Trig_DoneToolTip" xml:space="preserve"><value>Bursts completed</value></data>
+  <data name="Trig_DropToolTip" xml:space="preserve"><value>Triggers dropped while a burst ran (Ignore)</value></data>
+  <data name="Trig_RestartToolTip" xml:space="preserve"><value>Bursts started again before they ended (Restart)</value></data>
+  <data name="Trig_AbortToolTip" xml:space="preserve"><value>Bursts stopped by a change of the settings</value></data>
+  <data name="Trig_LateToolTip" xml:space="preserve"><value>Late timer handling of the device. It should stay 0.</value></data>
 </root>

@@ -40,7 +40,7 @@ public class SessionStateTests
         Assert.Equal(PsuAbnormal.None, session.Status.Psu.Abnormal);
         Assert.Equal(
             ["GetVersion", "IsUnlocked", "GetDeviceInfo", "GetOperationMode", "GetBrightnessAll", "GetOutputState", "GetPsuState",
-             "GetTriggerOutput", "GetTriggerOutput", "GetInternalTriggerFrequency"],
+             "GetTriggerOutput", "GetTriggerOutput", "GetInternalTriggerFrequency", "GetTriggerCounters", "GetTriggerCounters"],
             device.Calls);
     }
 

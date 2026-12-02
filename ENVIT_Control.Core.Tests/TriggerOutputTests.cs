@@ -373,6 +373,125 @@ public class TriggerOutputTests
         Assert.Equal(applied, session.InternalTrigger);
     }
 
+    // ---- counters (Instruction v00.02.03) ----
+
+    private static readonly SessionOptions Fast = new() { PollInterval = TimeSpan.FromMilliseconds(10) };
+
+    private static async Task Until(Func<bool> reached)
+    {
+        DateTime end = DateTime.UtcNow + Wait;
+        while (!reached())
+        {
+            Assert.True(DateTime.UtcNow < end, "The state was not reached in time.");
+            await Task.Delay(10);
+        }
+    }
+
+    [Fact]
+    public void Connect_ReadsTheCountersOfEveryOutput()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.PresetCounters(new TriggerOutputCounters(1, 9, 8, 7, 6, 5, 4, Busy: true));
+
+        using DeviceSession session = Connect(device);
+
+        Assert.Equal([TriggerOutputCounters.Zero(0), new TriggerOutputCounters(1, 9, 8, 7, 6, 5, 4, true)], session.TriggerCounters);
+        Assert.Equal(2, device.Calls.Count(c => c == "GetTriggerCounters"));
+    }
+
+    [Fact]
+    public void Connect_FailureOfTheCounterRead_FailsTheConnection()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.Fault = method => method == "GetTriggerCounters" ? new DeviceException(DeviceFailure.Timeout, 0, "timeout") : null;
+
+        ConnectOutcome outcome = new SessionConnector(new FakeConnector(device)).Connect(Link, AccessMode.User);
+
+        Assert.Null(outcome.Session);
+        Assert.Equal("GetTriggerCounters", outcome.Result!.FailedStep);
+    }
+
+    [Fact]
+    public async Task Polling_ReadsTheCountersOfTheOutputsThatAreOn()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.PresetTrigger(Settings(output: 1, on: true));
+        using DeviceSession session = new SessionConnector(new FakeConnector(device), Fast).Connect(Link, AccessMode.User).Session!;
+        int raised = 0;
+        session.TriggerCountersChanged += (_, _) => Interlocked.Increment(ref raised);
+        int before = device.Calls.Count;
+        session.Start();
+
+        device.PresetCounters(new TriggerOutputCounters(0, 99, 0, 0, 99, 0, 0, false));        // OUT 1 is off
+        device.PresetCounters(new TriggerOutputCounters(1, 12, 0, 0, 11, 0, 0, true));
+        await Until(() => session.TriggerCounters[1].Fire == 12);
+        await Until(() => device.Calls.Skip(before).Count(c => c == "GetOutputState") >= 5);
+
+        Assert.Equal(TriggerOutputCounters.Zero(0), session.TriggerCounters[0]);                // not read while it is off
+        Assert.Equal(1, Volatile.Read(ref raised));                                            // the same counters again are no change
+
+        // One counter read for every status read: OUT 2 only.
+        IReadOnlyList<string> calls = [.. device.Calls.Skip(before)];
+        int statusReads = calls.Count(c => c == "GetOperationMode");
+        Assert.InRange(calls.Count(c => c == "GetTriggerCounters"), statusReads - 1, statusReads);
+    }
+
+    [Fact]
+    public async Task Polling_WithEveryOutputOff_ReadsNoCounters()
+    {
+        var device = SimulatedDevice.Provisioned();
+        using DeviceSession session = new SessionConnector(new FakeConnector(device), Fast).Connect(Link, AccessMode.User).Session!;
+        int before = device.Calls.Count;
+        session.Start();
+
+        await Until(() => device.Calls.Skip(before).Count(c => c == "GetOperationMode") >= 5);
+
+        Assert.DoesNotContain("GetTriggerCounters", device.Calls.Skip(before));
+    }
+
+    [Fact]
+    public async Task ASet_ReadsTheCountersOfItsOutputRightAway()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.PresetTrigger(Settings(on: true));
+        device.PresetCounters(new TriggerOutputCounters(0, 5, 0, 0, 4, 0, 0, Busy: true));
+        using DeviceSession session = Connect(device);
+        int raised = 0;
+        session.TriggerCountersChanged += (_, _) => raised++;
+
+        await session.SetTriggerOutputAsync(Settings(on: true, burst: 9)).WaitAsync(Wait);
+
+        Assert.Equal(new TriggerOutputCounters(0, 5, 0, 0, 4, 0, Abort: 1, Busy: false), session.TriggerCounters[0]);
+        Assert.Equal(1, raised);
+
+        // A failed counter read does not fail the set.
+        device.Fault = method => method == "GetTriggerCounters" ? new DeviceException(DeviceFailure.Rejected, 0xA9, "nak", null, RejectCode.Fail) : null;
+        Assert.False(await session.SetTriggerOutputOnAsync(0, false).WaitAsync(Wait));
+        Assert.False(session.TriggerOutputs[0].On);
+    }
+
+    [Fact]
+    public async Task ClearTriggerCounters_KeepsWhatTheDeviceReadAfterTheClear()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.PresetCounters(new TriggerOutputCounters(1, 9, 8, 7, 6, 5, 4, Busy: true));
+        using DeviceSession session = Connect(device);
+        int raised = 0;
+        session.TriggerCountersChanged += (_, _) => raised++;
+
+        TriggerOutputCounters cleared = await session.ClearTriggerCountersAsync(1).WaitAsync(Wait);
+
+        Assert.Equal(TriggerOutputCounters.Zero(1) with { Busy = true }, cleared);
+        Assert.Equal(cleared, session.TriggerCounters[1]);
+        Assert.Equal(1, raised);
+
+        await session.ClearTriggerCountersAsync(1).WaitAsync(Wait);
+        Assert.Equal(1, raised);
+
+        var ex = await Assert.ThrowsAsync<DeviceException>(() => session.ClearTriggerCountersAsync(2).WaitAsync(Wait));
+        Assert.True(ex.IsRejected(RejectCode.Range));
+    }
+
     [Fact]
     public async Task TriggerRequests_DoNotChangeTheOperationMode()
     {
@@ -385,6 +504,6 @@ public class TriggerOutputTests
         await session.SetInternalTriggerFrequencyAsync(10).WaitAsync(Wait);
 
         Assert.Equal(OperationMode.Strobe, device.OperationMode);
-        Assert.Equal(["SetTriggerOutput", "SetInternalTriggerFrequency"], device.Calls.Skip(before));   // no status read after them
+        Assert.Equal(["SetTriggerOutput", "GetTriggerCounters", "SetInternalTriggerFrequency"], device.Calls.Skip(before));   // the counters of the output, no status read
     }
 }

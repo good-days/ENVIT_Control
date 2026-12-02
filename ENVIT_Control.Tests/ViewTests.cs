@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Ellipse = System.Windows.Shapes.Ellipse;
 using System.Windows.Threading;
 using ENVIT_Control.Core.Connection;
 using ENVIT_Control.Core.Device;
@@ -242,7 +243,7 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.Equal(Visibility.Visible, view.LogTabs.Visibility);
                 Assert.Equal(before + view.LogTabs.Height, view.Height, 0.5);
                 Assert.Equal(4, view.MessageList.Items.Count);
-                Assert.Equal(22, view.ProtocolList.Items.Count);
+                Assert.Equal(26, view.ProtocolList.Items.Count);
 
                 view.LogTabs.SelectedIndex = 1;
             },
@@ -398,6 +399,7 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
     {
         var device = SimulatedDevice.Provisioned();
         device.PresetTrigger(new TriggerOutputSettings(1, true, 0, RetriggerMode.Ignore, 255, 1000, 7));
+        device.PresetCounters(new TriggerOutputCounters(1, Fire: 1200, Drop: 3, Restart: 4, Done: 1190, Late: 2, Abort: 5, Busy: true));
         MainViewModel viewModel = Session(device, AccessMode.User);
 
         _host.Show(
@@ -418,8 +420,8 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 List<ComboBox> choices = [.. Descendants<ComboBox>(columns[1])];
                 Assert.Equal(["Internal", "Ignore"], choices.Select(c => ((dynamic)c.SelectedItem).Label as string));
                 List<Button> buttons = [.. Descendants<Button>(columns[1])];
-                Assert.Equal(3, buttons.Count);                                 // On, Revert, Apply
-                Assert.Equal([true, false, false], buttons.Select(b => b.IsEnabled));
+                Assert.Equal(4, buttons.Count);                                 // On, Revert, Apply, Clear
+                Assert.Equal([true, false, false, true], buttons.Select(b => b.IsEnabled));
                 Assert.All(boxes, b => Assert.Equal(EditState.Same, b.Tag));
 
                 // Typing in a box marks it and enables Apply and Revert; the device is not asked.
@@ -432,11 +434,22 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.Equal([EditState.Edited, EditState.Same, EditState.Invalid], boxes.Select(b => b.Tag));
                 Assert.Same(view.FindResource("Brush.Edited"), boxes[0].Background);
                 Assert.Same(view.FindResource("Brush.Danger"), boxes[2].BorderBrush);
-                Assert.Equal([true, true, false], buttons.Select(b => b.IsEnabled));       // a value that is not valid: no Apply
+                Assert.Equal([true, true, false, true], buttons.Select(b => b.IsEnabled)); // a value that is not valid: no Apply
                 boxes[2].Text = "7";
                 WpfHost.Settle();
-                Assert.Equal([true, true, true], buttons.Select(b => b.IsEnabled));
+                Assert.Equal([true, true, true, true], buttons.Select(b => b.IsEnabled));
                 Assert.Equal(calls, device.Calls.Count);
+
+                // Counters of the device (Instruction v00.02.03): name and number, Late in red when it is not 0.
+                string CountersOf(int column) => string.Join(" | ", Descendants<WrapPanel>(columns[column]).Single().Children
+                    .OfType<TextBlock>().Select(t => string.Concat(t.Inlines.OfType<System.Windows.Documents.Run>().Select(r => r.Text))));
+                Assert.Equal("Fire 0 | Done 0 | Drop 0 | Restart 0 | Abort 0 | Late 0", CountersOf(0));
+                Assert.Equal("Fire 1200 | Done 1190 | Drop 3 | Restart 4 | Abort 5 | Late 2", CountersOf(1));
+                TextBlock late = Descendants<WrapPanel>(columns[1]).Single().Children.OfType<TextBlock>().Last();
+                Assert.Same(view.FindResource("Brush.Danger"), late.Foreground);
+                Ellipse busy = Descendants<Ellipse>(columns[1]).Single();
+                Assert.Same(view.FindResource("Brush.Ok"), busy.Fill);
+                Assert.Same(view.FindResource("Brush.Disabled"), Descendants<Ellipse>(columns[0]).Single().Fill);
 
                 // The area fits without a scroll bar in the window as it opens.
                 ScrollViewer scroll = Descendants<ScrollViewer>(view.TriggerOutputArea).First();
