@@ -71,6 +71,13 @@ public static class StringKeys
     public const string MsgAllOnPartly = "Msg_AllOnPartly";
     public const string MsgAllOffPartly = "Msg_AllOffPartly";
 
+    // Data Save (v00.01.03).
+    public const string SaveConfirmTitle = "Save_ConfirmTitle";
+    public const string SaveConfirmMessage = "Save_ConfirmMessage";
+    public const string MsgSaved = "Msg_Saved";
+    public const string MsgSaveFailed = "Msg_SaveFailed";
+    public const string ReasonFail = "Reason_Fail";
+
     // Why a request did not work.
     public const string ReasonRange = "Reason_Range";
     public const string ReasonState = "Reason_State";
@@ -88,6 +95,6 @@ public static class StringKeys
         "Main_Trigger", "Main_InternalTrigger", "Main_TriggerInput", "Main_TriggerOutput",
         "Main_Continuous", "Main_Strobe", "Main_Sequential",
         "Main_Log", "Main_LogToggleToolTip", "Main_MessageLog", "Main_ProtocolLog",
-        "Main_All", "Main_AllOn", "Main_AllOff", "Main_OutputOn", "Main_OutputLampToolTip",
+        "Main_All", "Main_AllOn", "Main_AllOff", "Main_OutputOn", "Main_OutputLampToolTip", "Main_Saving",
     ];
 }

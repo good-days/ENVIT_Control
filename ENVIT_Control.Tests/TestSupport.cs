@@ -53,6 +53,17 @@ internal sealed class FakeDialogs : IConnectionDialogs
     }
 
     public void ShowNotice(string title, string message) => Notices.Add((title, message));
+
+    /// <summary>What a confirmation answers.</summary>
+    public bool ConfirmAnswer { get; set; } = true;
+
+    public List<(string Title, string Message)> Confirmations { get; } = [];
+
+    public bool Confirm(string title, string message)
+    {
+        Confirmations.Add((title, message));
+        return ConfirmAnswer;
+    }
 }
 
 /// <summary>A settings file in a folder of its own, removed afterwards.</summary>

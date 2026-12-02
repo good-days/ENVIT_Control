@@ -334,6 +334,29 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
             "MainWindow_Continuous");
     }
 
+    [Fact]
+    public void MainWindow_WhileSaving_CoversTheAreas()
+    {
+        MainViewModel viewModel = Session(SimulatedDevice.Provisioned(), AccessMode.User);
+
+        _host.Show(
+            () => new MainWindow(viewModel),
+            window =>
+            {
+                var view = (MainWindow)window;
+                Assert.NotEqual(Visibility.Visible, view.SavingOverlay.Visibility);
+                Assert.True(viewModel.DataSaveCommand.CanExecute(null));
+
+                viewModel.IsSaving = true;
+                WpfHost.Settle();
+
+                Assert.Equal(Visibility.Visible, view.SavingOverlay.Visibility);
+                Assert.True(view.SavingOverlay.ActualWidth >= view.ContinuousArea.ActualWidth);
+                Assert.True(view.ContinuousArea.IsEnabled);     // covered, not shown as "not supported"
+            },
+            "MainWindow_Saving");
+    }
+
     private static IEnumerable<T> Descendants<T>(DependencyObject root)
         where T : DependencyObject
     {

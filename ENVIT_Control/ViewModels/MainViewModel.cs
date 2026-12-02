@@ -169,18 +169,56 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Starts the periodic read of the session. Call it after the window is shown.</summary>
     public void Start() => _session.Start();
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     private void Disconnect() => RequestClose(CloseReason.Disconnect);
 
     [RelayCommand]
     private void ToggleLog() => IsLogExpanded = !IsLogExpanded;
 
-    // Data Save comes with Phase 2 and the Configuration Window with Phase 4 (Plan section 11): shown, not usable yet.
-    [RelayCommand(CanExecute = nameof(NotYet))]
-    private static void DataSave()
+    /// <summary>True while the device saves its user data: the window does not take other input (Plan section 4.4).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    [NotifyCanExecuteChangedFor(nameof(DataSaveCommand), nameof(DisconnectCommand))]
+    private bool _isSaving;
+
+    public bool IsIdle => !IsSaving;
+
+    private bool CanSave => Features.DataSave && !IsSaving;
+
+    /// <summary>
+    /// Data Save (Plan D28): after a confirmation the device saves its whole user data, which takes up to about 4 s.
+    /// The result goes to the Message Log; a failure is also shown as a notice.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    private async Task DataSaveAsync()
     {
+        if (!_dialogs.Confirm(_loc[StringKeys.SaveConfirmTitle], _loc[StringKeys.SaveConfirmMessage]))
+        {
+            return;
+        }
+
+        IsSaving = true;
+        try
+        {
+            await _session.SaveUserDataAsync();
+            AddMessage(MessageLevel.Info, _loc[StringKeys.MsgSaved]);
+        }
+        catch (DeviceException ex)
+        {
+            if (!_session.IsLinkLost)
+            {
+                string text = _loc.Format(StringKeys.MsgSaveFailed, FailureText.Of(ex));
+                AddMessage(MessageLevel.Error, text);
+                _dialogs.ShowNotice(_loc[StringKeys.SaveConfirmTitle], text);
+            }
+        }
+        finally
+        {
+            IsSaving = false;
+        }
     }
 
+    // The Configuration Window comes with Phase 4 (Plan section 11): shown, not usable yet.
     [RelayCommand(CanExecute = nameof(NotYet))]
     private static void OpenConfiguration()
     {

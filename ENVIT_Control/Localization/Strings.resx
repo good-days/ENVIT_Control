@@ -95,4 +95,13 @@ A device in recovery mode accepts the master key only.</value></data>
   <data name="Reason_Rejected" xml:space="preserve"><value>rejected by the device, code {0}</value></data>
   <data name="Reason_NoAnswer" xml:space="preserve"><value>no answer from the device</value></data>
   <data name="Reason_BadAnswer" xml:space="preserve"><value>the answer of the device could not be used</value></data>
+  <!-- Data Save (v00.01.03) -->
+  <data name="Save_ConfirmTitle" xml:space="preserve"><value>Data Save</value></data>
+  <data name="Save_ConfirmMessage" xml:space="preserve"><value>Save the present settings to the device?
+
+Saved: network settings, PSU targets, brightness, calibration, output restore setting, trigger settings, the present mode and the outputs that are on.</value></data>
+  <data name="Main_Saving" xml:space="preserve"><value>Saving to the device...</value></data>
+  <data name="Msg_Saved" xml:space="preserve"><value>The settings were saved to the device.</value></data>
+  <data name="Msg_SaveFailed" xml:space="preserve"><value>Data Save failed ({0}).</value></data>
+  <data name="Reason_Fail" xml:space="preserve"><value>the device tried and failed</value></data>
 </root>

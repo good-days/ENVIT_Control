@@ -26,6 +26,15 @@ public sealed class ConnectionDialogs : IConnectionDialogs
         }
     }
 
+    public bool Confirm(string title, string message)
+    {
+        Window? owner = ActiveWindow();
+        MessageBoxResult result = owner is null
+            ? MessageBox.Show(message, title, MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel)
+            : MessageBox.Show(owner, message, title, MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
+        return result == MessageBoxResult.OK;
+    }
+
     private static Window? ActiveWindow() =>
         Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive)
         ?? Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsVisible);

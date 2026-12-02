@@ -75,6 +75,7 @@ internal static class FailureText
                 RejectCode.Range => loc[StringKeys.ReasonRange],
                 RejectCode.State => loc[StringKeys.ReasonState],
                 RejectCode.Unsupported => loc[StringKeys.ReasonUnsupported],
+                RejectCode.Fail => loc[StringKeys.ReasonFail],
                 _ => loc.Format(StringKeys.ReasonRejected, (int)ex.RejectCode),
             },
             DeviceFailure.Response => loc[StringKeys.ReasonBadAnswer],

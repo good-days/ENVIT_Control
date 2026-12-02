@@ -265,12 +265,109 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [Fact]
-    public void DataSaveAndConfiguration_AreNotUsableYet()
+    public void Configuration_IsNotUsableYet()
     {
         MainViewModel vm = Create(SimulatedDevice.Provisioned(), AccessMode.Admin, out _);
 
-        Assert.False(vm.DataSaveCommand.CanExecute(null));
         Assert.False(vm.OpenConfigurationCommand.CanExecute(null));
+    }
+
+    // ---- Data Save (Plan D28, Instruction v00.01.03) ----
+
+    [Theory]
+    [InlineData(AccessMode.User)]
+    [InlineData(AccessMode.Admin)]
+    public async Task DataSave_AfterTheConfirmation_SavesOnceAndTellsTheResult(AccessMode mode)
+    {
+        var device = SimulatedDevice.Provisioned();
+        MainViewModel vm = Create(device, mode, out _);
+        Assert.True(vm.DataSaveCommand.CanExecute(null));
+
+        await vm.DataSaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, device.SaveCount);
+        (string title, string message) = Assert.Single(_dialogs.Confirmations);
+        Assert.Equal("Data Save", title);
+        Assert.Contains("network settings", message);
+        Assert.Contains("brightness", message);
+        Assert.Contains("outputs that are on", message);
+        Assert.Equal("The settings were saved to the device.", vm.Messages[^1].Text);
+        Assert.Equal(Core.Logging.MessageLevel.Info, vm.Messages[^1].Level);
+        Assert.False(vm.IsSaving);
+        Assert.Empty(_dialogs.Notices);
+    }
+
+    [Fact]
+    public async Task DataSave_NotConfirmed_SendsNothing()
+    {
+        var device = SimulatedDevice.Provisioned();
+        MainViewModel vm = Create(device, AccessMode.User, out _);
+        _dialogs.ConfirmAnswer = false;
+        int messages = vm.Messages.Count;
+
+        await vm.DataSaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, device.SaveCount);
+        Assert.DoesNotContain("SaveUserData", device.Calls);
+        Assert.Equal(messages, vm.Messages.Count);
+    }
+
+    [Fact]
+    public async Task DataSave_WhileItRuns_BlocksTheWindow()
+    {
+        var device = SimulatedDevice.Provisioned();
+        MainViewModel vm = Create(device, AccessMode.User, out _);
+        using var release = new ManualResetEventSlim();
+        using var entered = new ManualResetEventSlim();
+        device.Fault = method =>
+        {
+            if (method == "SaveUserData")
+            {
+                entered.Set();
+                release.Wait(Wait);     // the flash write takes a while
+            }
+
+            return null;
+        };
+
+        Task save = vm.DataSaveCommand.ExecuteAsync(null);
+        Assert.True(entered.Wait(Wait));
+
+        Assert.True(vm.IsSaving);
+        Assert.False(vm.IsIdle);
+        Assert.False(vm.DataSaveCommand.CanExecute(null));
+        Assert.False(vm.DisconnectCommand.CanExecute(null));
+
+        release.Set();
+        await save.WaitAsync(Wait);
+        Assert.False(vm.IsSaving);
+        Assert.True(vm.DataSaveCommand.CanExecute(null));
+        Assert.True(vm.DisconnectCommand.CanExecute(null));
+        Assert.Equal(1, device.SaveCount);
+    }
+
+    [Fact]
+    public async Task DataSave_ThatFails_TellsTheUser()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.SaveFails = true;
+        MainViewModel vm = Create(device, AccessMode.User, out _);
+
+        await vm.DataSaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, device.SaveCount);
+        Assert.Equal("Data Save failed (the device tried and failed).", vm.Messages[^1].Text);
+        Assert.Equal(Core.Logging.MessageLevel.Error, vm.Messages[^1].Level);
+        Assert.Equal(("Data Save", "Data Save failed (the device tried and failed)."), Assert.Single(_dialogs.Notices));
+        Assert.False(vm.IsSaving);
+    }
+
+    [Fact]
+    public void DataSave_InTheBootloader_IsNotOffered()
+    {
+        MainViewModel vm = Create(SimulatedDevice.Bootloader(), AccessMode.Admin, out _);
+
+        Assert.False(vm.DataSaveCommand.CanExecute(null));
     }
 
     // ---- language (Plan D17) ----
