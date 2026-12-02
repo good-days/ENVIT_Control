@@ -330,6 +330,121 @@ public sealed class TriggerOutputViewModelTests : IDisposable
         Assert.Equal(calls, device.Calls.Count);
     }
 
+    // ---- Read: the present settings of the device (Plan D33, Instruction v00.02.06) ----
+
+    private static Task Read(TriggerOutputChannelViewModel output) => output.ReadCommand.ExecuteAsync(null).WaitAsync(Wait);
+
+    [Fact]
+    public async Task Read_AsksTheDeviceAndShowsWhatItAnswers()
+    {
+        var device = SimulatedDevice.Provisioned();
+        TriggerOutputViewModel vm = Create(device, out DeviceSession session);
+        TriggerOutputChannelViewModel output = vm.Outputs[1];
+        Assert.True(output.ReadCommand.CanExecute(null));       // always, also with nothing edited
+
+        // The device was changed from elsewhere after the connection.
+        device.PresetTrigger(Settings(output: 1, on: true, delay: 70, pulse: 80, burst: 5));
+        int calls = device.Calls.Count;
+        await Read(output);
+
+        Assert.Equal(["GetTriggerOutput"], device.Calls.Skip(calls));          // one request; User Mode reads no counters
+        Assert.Equal(Settings(output: 1, on: true, delay: 70, pulse: 80, burst: 5), output.Applied);
+        Assert.Equal(output.Applied, session.TriggerOutputs[1]);
+        Assert.True(output.IsRequested);
+        Assert.Equal(("7.0", "8.0", "5"), (output.DelayText, output.PulseText, output.BurstText));
+        Assert.False(output.HasEdits);
+        Assert.False(output.IsBusy);
+        Assert.Empty(device.TriggerSets);                                      // nothing was set
+        Assert.Equal(["OUT 2: the settings were read from the device."], Messages());
+        Assert.Equal(SimulatedDevice.DefaultTriggerOutput(0), vm.Outputs[0].Applied);
+    }
+
+    [Fact]
+    public async Task Read_ReplacesWhatWaitsForApply()
+    {
+        var device = SimulatedDevice.Provisioned();
+        TriggerOutputViewModel vm = Create(device, out _);
+        TriggerOutputChannelViewModel output = vm.Outputs[0];
+        output.DelayText = "abc";
+        output.PulseText = "9";
+        output.BurstText = "20";
+
+        await Read(output);
+
+        Assert.Equal(("1.0", "1.0", "1"), (output.DelayText, output.PulseText, output.BurstText));
+        Assert.False(output.HasEdits);
+        Assert.False(output.ApplyCommand.CanExecute(null));
+        Assert.False(output.RevertCommand.CanExecute(null));
+        Assert.Empty(device.TriggerSets);
+    }
+
+    [Fact]
+    public async Task Read_Failed_KeepsTheScreenAndWritesTheCause()
+    {
+        var device = SimulatedDevice.Provisioned();
+        TriggerOutputViewModel vm = Create(device, out _);
+        TriggerOutputChannelViewModel output = vm.Outputs[0];
+        output.PulseText = "9";
+        device.Fault = method => method == "GetTriggerOutput" ? new DeviceException(DeviceFailure.Timeout, 0xA3, "timeout") : null;
+
+        await Read(output);
+
+        Assert.Equal(("9", EditState.Edited), (output.PulseText, output.PulseState));      // the edit stays
+        Assert.Equal(Settings(), output.Applied);
+        Assert.Equal(["OUT 1: the settings could not be read (no answer from the device)."], Messages());
+        Assert.Equal(MessageLevel.Warning, _log[0].Level);
+        Assert.False(output.IsBusy);
+    }
+
+    [Fact]
+    public async Task Read_AdminMode_ReadsTheCountersToo()
+    {
+        var device = SimulatedDevice.Provisioned();
+        TriggerOutputViewModel vm = Create(device, out _, AccessMode.Admin);
+        TriggerOutputChannelViewModel output = vm.Outputs[0];       // off: its counters are not polled
+        device.PresetCounters(new TriggerOutputCounters(0, 12, 0, 0, 12, 0, 0, Busy: false));
+        int calls = device.Calls.Count;
+
+        await Read(output);
+
+        Assert.Equal(["GetTriggerOutput", "GetTriggerCounters"], device.Calls.Skip(calls));
+        Assert.Equal(12u, output.Counters.Fire);
+    }
+
+    [Fact]
+    public async Task Read_TellsWhatTheSettingsOfTheDeviceLeadTo()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.InternalTriggerHz = 1000;
+        TriggerOutputViewModel vm = Create(device, out _);
+        TriggerOutputChannelViewModel output = vm.Outputs[0];
+        device.PresetTrigger(Settings(on: true, delay: 1000, pulse: 1000, burst: 5));      // 1000 us at 1 kHz, set from elsewhere
+
+        await Read(output);
+
+        Assert.True(output.HasNotice);
+        Assert.Equal(2, Messages().Length);
+        Assert.Equal("OUT 1: the settings were read from the device.", Messages()[0]);
+        Assert.StartsWith("OUT 1: A burst takes 1000.0 µs", Messages()[1]);
+    }
+
+    [Fact]
+    public async Task Revert_AfterARead_GoesBackToWhatWasRead()
+    {
+        var device = SimulatedDevice.Provisioned();
+        TriggerOutputViewModel vm = Create(device, out _);
+        TriggerOutputChannelViewModel output = vm.Outputs[0];
+        device.PresetTrigger(Settings(delay: 300, pulse: 400, burst: 2));
+        await Read(output);
+        int calls = device.Calls.Count;
+
+        output.DelayText = "5";
+        output.RevertCommand.Execute(null);
+
+        Assert.Equal(("30.0", "40.0", "2"), (output.DelayText, output.PulseText, output.BurstText));
+        Assert.Equal(calls, device.Calls.Count);        // Revert asks nothing
+    }
+
     // ---- On button: at once ----
 
     [Fact]

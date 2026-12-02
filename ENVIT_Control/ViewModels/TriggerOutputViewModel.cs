@@ -133,7 +133,8 @@ public partial class TriggerOutputChannelViewModel : ObservableObject
 
     /// <summary>True while a request of this output is on its way.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(RevertCommand), nameof(ToggleOutputCommand), nameof(ClearCountersCommand))]
+    [NotifyCanExecuteChangedFor(
+        nameof(ApplyCommand), nameof(ReadCommand), nameof(RevertCommand), nameof(ToggleOutputCommand), nameof(ClearCountersCommand))]
     private bool _isBusy;
 
     /// <summary>Counters of the output as the device last answered them (Instruction v00.02.03).</summary>
@@ -244,7 +245,12 @@ public partial class TriggerOutputChannelViewModel : ObservableObject
     private Task ApplyAsync() =>
         TryRead(out TriggerOutputSettings wanted) && wanted != _applied ? _owner.ApplyAsync(this, wanted) : Task.CompletedTask;
 
-    /// <summary>Revert: puts the values of the device back on the screen. Nothing is sent.</summary>
+    /// <summary>Read: asks the device for its present settings and shows them (Plan D33). Settings that wait for
+    /// Apply are replaced by what the device answers.</summary>
+    [RelayCommand(CanExecute = nameof(CanToggle))]
+    private Task ReadAsync() => _owner.ReadAsync(this);
+
+    /// <summary>Revert: puts the values of the device as last read back on the screen. Nothing is sent.</summary>
     [RelayCommand(CanExecute = nameof(CanRevert))]
     private void Revert() => Show(_applied, discardEdits: true);
 
@@ -439,6 +445,27 @@ public sealed partial class TriggerOutputViewModel : ObservableObject, IDisposab
         {
             // The edits stay, so that the value the device did not take can be corrected.
             ReportFailure(StringKeys.MsgTriggerRejected, output.Label, ex);
+        }
+        finally
+        {
+            output.IsBusy = false;
+        }
+    }
+
+    internal async Task ReadAsync(TriggerOutputChannelViewModel output)
+    {
+        output.IsBusy = true;
+        try
+        {
+            TriggerOutputSettings read = await Session.ReadTriggerOutputAsync(output.Output);
+            output.Show(read, discardEdits: true);
+            _log(MessageLevel.Info, _loc.Format(StringKeys.MsgTriggerRead, output.Label));
+            ShowNotices(log: true);
+        }
+        catch (DeviceException ex)
+        {
+            // What is on the screen stays, edits included.
+            ReportFailure(StringKeys.MsgTriggerReadFailed, output.Label, ex);
         }
         finally
         {

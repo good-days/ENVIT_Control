@@ -8,7 +8,7 @@
         Icon="/ENVIT_Control;component/Assets/icon.png"
         Style="{StaticResource Window.Base}"
         WindowStartupLocation="CenterScreen"
-        Width="1040" Height="800" MinWidth="900" MinHeight="560">
+        Width="1120" Height="800" MinWidth="900" MinHeight="560">
     <!-- Main Window frame (Plan section 7.2, UI draft slides 2 and 3). The areas are built from the channel counts
          and modes the device answered; the controls of each area come with its phase (Plan section 11). -->
     <Window.Resources>
@@ -218,7 +218,7 @@
         </Style>
 
         <!-- One Trigger Output: a row of the table (Plan D33). Name, On button, source, delay, pulse, burst, Revert
-             and Apply. The On button is sent at once, the other settings with Apply (Plan D30 to D32). In Admin
+             and the buttons Apply, Read and Revert. The On button is sent at once, the other settings with Apply (Plan D30 to D32). In Admin
              Mode a second line has the retrigger setting and the Trigger State. The columns are the ones of the
              header row; the automatic ones share their width with it. -->
         <DataTemplate x:Key="Trigger.Row">
@@ -260,10 +260,13 @@
                              ToolTip="{l:Tr Trig_BurstToolTip}" Text="{Binding BurstText, UpdateSourceTrigger=PropertyChanged}"
                              PreviewTextInput="OnNumberInput" GotKeyboardFocus="OnNumberFocus" />
                     <StackPanel Grid.Column="6" Orientation="Horizontal">
-                        <Button Style="{StaticResource Button.Base}" Content="{l:Tr Trig_Revert}" ToolTip="{l:Tr Trig_RevertToolTip}"
-                                Command="{Binding RevertCommand}" MinHeight="24" Padding="6,1" Margin="0,0,4,0" />
+                        <!-- Apply sends the edits, Read asks the device again, Revert drops the edits (Plan D33). -->
                         <Button Style="{StaticResource Button.Primary}" Content="{l:Tr Trig_Apply}" ToolTip="{l:Tr Trig_ApplyToolTip}"
-                                Command="{Binding ApplyCommand}" MinHeight="24" Padding="8,1" />
+                                Command="{Binding ApplyCommand}" MinHeight="24" Padding="6,1" Margin="0,0,4,0" />
+                        <Button Style="{StaticResource Button.Base}" Content="{l:Tr Trig_Read}" ToolTip="{l:Tr Trig_ReadToolTip}"
+                                Command="{Binding ReadCommand}" MinHeight="24" Padding="6,1" Margin="0,0,4,0" />
+                        <Button Style="{StaticResource Button.Base}" Content="{l:Tr Trig_Revert}" ToolTip="{l:Tr Trig_RevertToolTip}"
+                                Command="{Binding RevertCommand}" MinHeight="24" Padding="6,1" />
                     </StackPanel>
                 </Grid>
                 <!-- Admin Mode only (Plan D33): the retrigger setting, sent with Apply like the row, and the Trigger

@@ -135,7 +135,7 @@ Saved: network settings, PSU targets, brightness, calibration, output restore se
   <data name="Trig_Apply" xml:space="preserve"><value>Apply</value></data>
   <data name="Trig_Revert" xml:space="preserve"><value>Revert</value></data>
   <data name="Trig_ApplyToolTip" xml:space="preserve"><value>Sends the changed settings to the device. A burst that is running is stopped.</value></data>
-  <data name="Trig_RevertToolTip" xml:space="preserve"><value>Puts the settings of the device back. Nothing is sent.</value></data>
+  <data name="Trig_RevertToolTip" xml:space="preserve"><value>Drops the changes that wait for Apply and shows the settings of the device as last read. Nothing is sent.</value></data>
   <data name="Trig_DelayToolTip" xml:space="preserve"><value>Time from the trigger to the first pulse, 0.0 to 1000.0 µs (1 ms)</value></data>
   <data name="Trig_PulseToolTip" xml:space="preserve"><value>High time of a pulse, 0.1 to 1000.0 µs (1 ms). The pulses repeat every delay + pulse.</value></data>
   <data name="Trig_BurstToolTip" xml:space="preserve"><value>Pulses per trigger, 1 to 65535</value></data>
@@ -163,6 +163,10 @@ Saved: network settings, PSU targets, brightness, calibration, output restore se
   <data name="Trig_FrequencyToolTip" xml:space="preserve"><value>Frequency of the internal trigger, 1 to 100000 Hz. Every Trigger Output with the source Internal uses it.</value></data>
   <data name="Trig_FrequencyApplyToolTip" xml:space="preserve"><value>Sends the frequency to the device.</value></data>
   <data name="Trig_ActualToolTip" xml:space="preserve"><value>The frequency the timer of the device makes. It can differ a little from the frequency set.</value></data>
-  <data name="Trig_Output" xml:space="preserve"><value>Output</value></data>
+  <data name="Trig_Output" xml:space="preserve"><value>CH</value></data>
   <data name="Trig_OnOff" xml:space="preserve"><value>On / Off</value></data>
+  <data name="Msg_TriggerRead" xml:space="preserve"><value>{0}: the settings were read from the device.</value></data>
+  <data name="Msg_TriggerReadFailed" xml:space="preserve"><value>{0}: the settings could not be read ({1}).</value></data>
+  <data name="Trig_Read" xml:space="preserve"><value>Read</value></data>
+  <data name="Trig_ReadToolTip" xml:space="preserve"><value>Reads the present settings of this output from the device and shows them. Settings that wait for Apply are replaced.</value></data>
 </root>

@@ -1,6 +1,6 @@
 # ENVIT Control — Implementation Plan
 
-작성일 2026-12-01 · 최종 개정 2026-12-02 (9차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
+작성일 2026-12-01 · 최종 개정 2026-12-02 (10차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
 
 개정 이력: [Implementation Plan Revision History](Implementation%20Plan%20Revision%20History.md)
 
@@ -69,7 +69,7 @@ Protocol 값의 기준은 Firmware 저장소의 코드와 DLL이다. Firmware나
 | D30 | Trigger Output의 Source | 두 Mode 모두에서 고른다. 항목은 Internal과 Device가 가진 Trigger Input이다(`v00.09.15`는 Internal뿐) | 개발자 결정(2026-12-02, Phase 3 범위 검토, P-4) |
 | D31 | Trigger Output 설정의 적용 | Output마다 Apply Button을 두고, 누를 때 고친 값을 한 번에 보낸다(`TrigOut.SetAll`). 값을 고치는 것만으로는 보내지 않고, 아직 보내지 않은 값은 표시한다. Internal Trigger 주파수도 Apply로 보낸다 | 개발자 결정(2026-12-02, Phase 3 범위 검토). Device는 설정을 받을 때마다 진행 중인 Burst를 중단한다(`.xml` `T:...EnvitTrigOutCommands`) |
 | D32 | Trigger Output의 Delay와 Pulse | 화면에서 설정할 수 있는 값을 각각 1 ms(1000.0 µs)까지로 제한한다. Device는 6553.5 µs까지 받지만 Program은 그 위의 값을 보내지 않는다. Device가 이미 더 큰 값을 갖고 있으면 그대로 보이고, 고칠 때는 1 ms 이하여야 한다 | 개발자 결정(2026-12-02, Phase 3 QA) |
-| D33 | Trigger Output 영역의 구성 | Output마다 한 줄인 Table 형식으로 둔다: Output, On, Source, Delay, Pulse, Burst, Revert, Apply. Retrigger 설정과 Trigger State(Counter, 동작 표시등, Clear)는 Admin Mode에서만 보인다(§6.1) | 개발자 결정(2026-12-02, Phase 3 QA). 이전 구조 Host Program의 Trigger Out 화면과 같은 형식 |
+| D33 | Trigger Output 영역의 구성 | Output마다 한 줄인 Table 형식으로 둔다: CH, On / Off, Source, Delay, Pulse, Burst와 Button 셋. Apply는 고친 값을 Device에 보내고, Read는 Device의 현재 값을 다시 읽어 보이며, Revert는 보내지 않고 고친 값을 되돌린다. Retrigger 설정과 Trigger State(Counter, 동작 표시등, Clear)는 Admin Mode에서만 보인다(§6.1) | 개발자 결정(2026-12-02, Phase 3 QA). 이전 구조 Host Program의 Trigger Out 화면과 같은 형식 |
 | D24 | 연결 설정 저장 | 마지막으로 연결한 설정(Link 종류, Serial Port 이름, UDP / TCP, IP, Port)을 `%LOCALAPPDATA%\ENVIT_Control\settings.json`에 저장해 다음 실행 때 채운다. Key와 Mode는 저장하지 않는다(§7.1) | 개발자 결정(2026-12-02). Device 검색이 없어 주소를 직접 입력한다(R5) |
 
 ## 4. Device와 DLL 요약
@@ -256,7 +256,7 @@ DLL `.xml`은 UDP Mode와 다른 Port를 시간 초과의 경우로 적고 있�
 |---|---|---|---|
 | Top bar | Model 명과 App Version, Data Save, Configuration, 연결 상태 | `GetDevInfo`, `GetVersion`, `Sys.SaveUserData` | 동작 |
 | Trigger Input | Trigger Input 수만큼 생성 | Firmware Phase 7 | 비활성(0개) |
-| Trigger Output | 2 Channel, Output마다 한 줄인 Table(D33): On / Off, Source, Delay, Pulse, Burst와 Revert / Apply(D30 ~ D32). Admin Mode에는 Retrigger와 Trigger State(Counter와 Clear)가 더 있다 | `TrigOut.*` | 동작 |
+| Trigger Output | 2 Channel, Output마다 한 줄인 Table(D33): On / Off, Source, Delay, Pulse, Burst와 Apply / Read / Revert(D30 ~ D33). Admin Mode에는 Retrigger와 Trigger State(Counter와 Clear)가 더 있다 | `TrigOut.*` | 동작 |
 | Internal Trigger | 주파수(1 ~ 100000 Hz)와 실제 주파수, Apply. Trigger Header에 둔다(두 Mode, D10) | `IntTrig.GetFreq`, `SetFreq` | 동작 |
 | LED Control Header | 현재 동작 Mode | `Sys.GetOperMode` | Continuous |
 | Continuous | LED Channel 수만큼: 밝기(0 ~ `BrtMax`), On / Off, PSU 이상 표시 | `Led.*ContBright`, `Led.*ContOnOff` | 동작 |
@@ -459,6 +459,7 @@ Version은 `v00.00.01`에서 시작한다. Phase 하나가 `develop` Merge 하�
 | `v00.02.03` | Counter 표시와 Clear, 주기 읽기 | — |
 | `v00.02.04` | Internal Trigger 주파수(두 Mode), Phase 3의 장비 검사 | Firmware `v00.09.15` |
 | `v00.02.05` | 변경: Trigger Output 영역을 Table 형식으로, Delay / Pulse 1 ms 제한, Retrigger와 Trigger State는 Admin Mode만(D32, D33). `v00.02.04` Commit 뒤 개발자 QA에서 나온 것 | — |
+| `v00.02.06` | 변경: 머리글 `CH`, Button을 Apply / Read / Revert로(Read 추가, D33). `v00.02.05` Commit 뒤 개발자 QA에서 나온 것 | — |
 
 - 범위 검토의 결정: D10(Internal Trigger를 두 Mode에서 설정, 바뀜), D30(Source, P-4), D31(Apply). QA에서 더한 결정: D32(Delay / Pulse 1 ms 제한), D33(Table 형식, Retrigger와 Trigger State는 Admin Mode만).
 - 파일 형식: 새로 생기거나 바뀌는 것이 없다.

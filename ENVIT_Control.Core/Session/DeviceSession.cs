@@ -269,6 +269,18 @@ public sealed class DeviceSession : IDisposable
         return applied;
     });
 
+    /// <summary>
+    /// Reads the settings of a Trigger Output from the device again (the Read button, Plan D33) and returns them.
+    /// Where the Trigger State is shown, its counters are read too.
+    /// </summary>
+    public Task<TriggerOutputSettings> ReadTriggerOutputAsync(int output) => _worker.RunAsync(device =>
+    {
+        TriggerOutputSettings read = device.GetTriggerOutput(output);
+        StoreTriggerOutput(read);
+        AfterTriggerSet(device, output);
+        return read;
+    });
+
     /// <summary>Enables or disables a Trigger Output and returns the state the device answered.</summary>
     public Task<bool> SetTriggerOutputOnAsync(int output, bool on) => _worker.RunAsync(device =>
     {

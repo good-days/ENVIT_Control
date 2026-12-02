@@ -333,6 +333,33 @@ public class TriggerOutputTests
     }
 
     [Fact]
+    public async Task ReadTriggerOutput_ReadsOneOutputAgain()
+    {
+        var device = SimulatedDevice.Provisioned();
+        using DeviceSession session = Connect(device);
+        int raised = 0;
+        session.TriggerOutputsChanged += (_, _) => raised++;
+        device.PresetTrigger(Settings(output: 1, delay: 7, pulse: 8, burst: 9));
+        device.PresetTrigger(Settings(output: 0, delay: 1, pulse: 2, burst: 3));
+        int before = device.Calls.Count;
+
+        TriggerOutputSettings read = await session.ReadTriggerOutputAsync(1).WaitAsync(Wait);
+
+        Assert.Equal(Settings(output: 1, delay: 7, pulse: 8, burst: 9), read);
+        Assert.Equal(read, session.TriggerOutputs[1]);
+        Assert.Equal(SimulatedDevice.DefaultTriggerOutput(0), session.TriggerOutputs[0]);      // the other output is not asked
+        Assert.Equal(["GetTriggerOutput"], device.Calls.Skip(before));
+        Assert.Empty(device.TriggerSets);
+        Assert.Equal(1, raised);
+
+        await session.ReadTriggerOutputAsync(1).WaitAsync(Wait);
+        Assert.Equal(1, raised);        // the same settings again are no change
+
+        var ex = await Assert.ThrowsAsync<DeviceException>(() => session.ReadTriggerOutputAsync(2).WaitAsync(Wait));
+        Assert.True(ex.IsRejected(RejectCode.Range));
+    }
+
+    [Fact]
     public async Task SetTriggerOutputOn_ChangesOnlyTheSwitch()
     {
         var device = SimulatedDevice.Provisioned();

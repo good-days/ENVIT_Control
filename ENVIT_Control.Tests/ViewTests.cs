@@ -491,7 +491,7 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
 
                 // The header row and one row per output.
                 List<TextBlock> heads = [.. Descendants<TextBlock>(view.TriggerOutputHeader)];
-                Assert.Equal(["Output", "On / Off", "Source", "Delay (µs)", "Pulse (µs)", "Burst"], heads.Select(h => h.Text));
+                Assert.Equal(["CH", "On / Off", "Source", "Delay (µs)", "Pulse (µs)", "Burst"], heads.Select(h => h.Text));
                 List<FrameworkElement> rows = TriggerRows(view);
                 Assert.Equal(2, rows.Count);
                 Assert.True(rows[1].TranslatePoint(new Point(0, 0), view).Y > rows[0].TranslatePoint(new Point(0, 0), view).Y);
@@ -502,8 +502,8 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 List<ComboBox> choices = Shown<ComboBox>(rows[1]);
                 Assert.Equal(["Internal"], choices.Select(c => ((dynamic)c.SelectedItem).Label as string));
                 List<Button> buttons = Shown<Button>(rows[1]);
-                Assert.Equal(3, buttons.Count);                                 // On, Revert, Apply
-                Assert.Equal([true, false, false], buttons.Select(b => b.IsEnabled));
+                Assert.Equal(["On", "Apply", "Read", "Revert"], buttons.Select(b => b.Content as string));
+                Assert.Equal([true, false, true, false], buttons.Select(b => b.IsEnabled));     // nothing to apply or to revert yet
                 Assert.Empty(Shown<WrapPanel>(rows[1]));
                 Assert.Empty(Shown<Ellipse>(rows[1]));
                 Assert.All(boxes, b => Assert.Equal(EditState.Same, b.Tag));
@@ -528,20 +528,26 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.Equal([EditState.Edited, EditState.Same, EditState.Invalid], boxes.Select(b => b.Tag));
                 Assert.Same(view.FindResource("Brush.Edited"), boxes[0].Background);
                 Assert.Same(view.FindResource("Brush.Danger"), boxes[2].BorderBrush);
-                Assert.Equal([true, true, false], buttons.Select(b => b.IsEnabled));       // a value that is not valid: no Apply
+                Assert.Equal([true, false, true, true], buttons.Select(b => b.IsEnabled));  // a value that is not valid: no Apply
                 boxes[2].Text = "7";
                 WpfHost.Settle();
-                Assert.Equal([true, true, true], buttons.Select(b => b.IsEnabled));
+                Assert.Equal([true, true, true, true], buttons.Select(b => b.IsEnabled));
 
                 // More than 1 ms is not a value to set (Plan D32).
                 boxes[1].Text = "1000.1";
                 WpfHost.Settle();
                 Assert.Equal(EditState.Invalid, boxes[1].Tag);
-                Assert.False(buttons[2].IsEnabled);
+                Assert.False(buttons[1].IsEnabled);
                 boxes[1].Text = "1000";
                 WpfHost.Settle();
                 Assert.Equal(EditState.Edited, boxes[1].Tag);
-                Assert.True(buttons[2].IsEnabled);
+                Assert.True(buttons[1].IsEnabled);
+
+                // The buttons stand in a row behind the burst box, in the order Apply, Read, Revert.
+                Assert.True(Left(buttons[1], view) > Left(boxes[2], view));
+                Assert.True(Left(buttons[2], view) > Left(buttons[1], view));
+                Assert.True(Left(buttons[3], view) > Left(buttons[2], view));
+                Assert.Equal(Left(buttons[3], view), Left(Shown<Button>(rows[0])[3], view), 0.5);
                 Assert.Equal(calls, device.Calls.Count);
 
                 // The area fits without a scroll bar in the window as it opens.
@@ -573,8 +579,8 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.Equal(["Internal", "Ignore"], choices.Select(c => ((dynamic)c.SelectedItem).Label as string));
                 Assert.True(choices[1].TranslatePoint(new Point(0, 0), view).Y > choices[0].TranslatePoint(new Point(0, 0), view).Y);
                 List<Button> buttons = Shown<Button>(rows[1]);
-                Assert.Equal(4, buttons.Count);                                 // On, Revert, Apply, Clear
-                Assert.Equal([true, false, false, true], buttons.Select(b => b.IsEnabled));
+                Assert.Equal(["On", "Apply", "Read", "Revert", "Clear"], buttons.Select(b => b.Content as string));
+                Assert.Equal([true, false, true, false, true], buttons.Select(b => b.IsEnabled));
 
                 // Counters of the device: name and number, Late in red when it is not 0, the lamp while a burst runs.
                 string CountersOf(int row) => string.Join(" | ", Shown<WrapPanel>(rows[row]).Single().Children
@@ -591,7 +597,7 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 choices[1].SelectedItem = output.Retriggers[0];
                 WpfHost.Settle();
                 Assert.Equal(EditState.Edited, output.RetriggerState);
-                Assert.True(buttons[2].IsEnabled);
+                Assert.True(buttons[1].IsEnabled);
                 Assert.Empty(device.TriggerSets);
 
                 Assert.Equal(0, Descendants<ScrollViewer>(view.TriggerOutputArea).First().ScrollableHeight);

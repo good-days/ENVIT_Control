@@ -123,6 +123,10 @@ public static class StringKeys
     public const string MsgFrequencyApplied = "Msg_FrequencyApplied";
     public const string MsgFrequencyRejected = "Msg_FrequencyRejected";
 
+    // Read button of a Trigger Output (v00.02.06). {0} = output name.
+    public const string MsgTriggerRead = "Msg_TriggerRead";
+    public const string MsgTriggerReadFailed = "Msg_TriggerReadFailed";
+
     /// <summary>Keys bound in XAML with {l:Tr ...}.</summary>
     public static IReadOnlyList<string> XamlOnly { get; } =
     [
@@ -137,5 +141,6 @@ public static class StringKeys
         "Trig_Fire", "Trig_Done", "Trig_Drop", "Trig_Restart", "Trig_Abort", "Trig_Late", "Trig_Clear", "Trig_ClearToolTip", "Trig_BusyToolTip", "Trig_FireToolTip", "Trig_DoneToolTip", "Trig_DropToolTip", "Trig_RestartToolTip", "Trig_AbortToolTip", "Trig_LateToolTip",
         "Trig_Hz", "Trig_FrequencyToolTip", "Trig_FrequencyApplyToolTip", "Trig_ActualToolTip",
         "Trig_Output", "Trig_OnOff",
+        "Trig_Read", "Trig_ReadToolTip",
     ];
 }
