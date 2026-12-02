@@ -167,6 +167,175 @@ public class HardwareTests(ITestOutputHelper output)
         Assert.Equal(0u, end.Requested & bit);
     }
 
+    // ---- Phase 3 (Instruction v00.02.04 section 6) ----
+
+    /// <summary>Environment variable that allows the test which enables one Trigger Output for a few seconds: "1"
+    /// or "2". Real pulses leave the connector of that output; the developer names an output that may pulse.</summary>
+    public const string TriggerOutputVariable = "ENVIT_CTRL_TEST_TRIGGER_OUTPUT";
+
+    /// <summary>Reads only: settings and counters of both Trigger Outputs and the frequency of the internal
+    /// trigger.</summary>
+    [HardwareFact(SerialVariable)]
+    public void Serial_ReadsTheTriggerState() => ReadTriggerState(new SerialLink(Environment.GetEnvironmentVariable(SerialVariable)!.Trim()));
+
+    [HardwareFact(UdpVariable)]
+    public void Udp_ReadsTheTriggerState() => ReadTriggerState(Ethernet(UdpVariable, EthernetProtocol.Udp));
+
+    /// <summary>
+    /// Changes the settings of both Trigger Outputs and the frequency in RAM and puts the old values back. The
+    /// outputs stay off the whole time, so no pulse leaves the device; the test stops when an output is on.
+    /// </summary>
+    [HardwareFact(AllowSetVariable)]
+    public void Serial_SetsAndRestoresTheTriggerSettings()
+    {
+        using IControlDevice device = _connector.Open(new SerialLink(Environment.GetEnvironmentVariable(SerialVariable)!.Trim()));
+        TriggerOutputSettings[] old = [device.GetTriggerOutput(0), device.GetTriggerOutput(1)];
+        InternalTriggerFrequency oldFrequency = device.GetInternalTriggerFrequency();
+        OperationMode oldMode = device.GetOperationMode();
+        Assert.True(old.All(o => !o.On), "A Trigger Output is on; the test changes nothing then.");
+        output.WriteLine($"before: {old[0]} / {old[1]} / {oldFrequency} / {oldMode}");
+        try
+        {
+            // Every field, at its limits, with the output off.
+            var low = new TriggerOutputSettings(0, false, TriggerOutputSettings.SourceInternal, RetriggerMode.Ignore, 0, 1, 1);
+            var high = new TriggerOutputSettings(1, false, TriggerOutputSettings.SourceInternal, RetriggerMode.Restart, 65535, 65535, 65535);
+            Assert.Equal(low, device.SetTriggerOutput(low));
+            Assert.Equal(high, device.SetTriggerOutput(high));
+            Assert.Equal(low, device.GetTriggerOutput(0));
+            Assert.Equal(high, device.GetTriggerOutput(1));
+
+            // What the device rejects (Instruction v00.02.01 section 2). Nothing changes.
+            Rejected(RejectCode.Range, () => device.SetTriggerOutput(low with { Pulse = 0 }), "pulse 0");
+            Rejected(RejectCode.Range, () => device.SetTriggerOutput(low with { Burst = 0 }), "burst 0");
+            Rejected(RejectCode.Range, () => device.SetTriggerOutput(low with { Source = 33 }), "source 33");
+            Rejected(RejectCode.Unsupported, () => device.SetTriggerOutput(low with { Source = 1 }), "source 1 (trigger input)");
+            Assert.Equal(low, device.GetTriggerOutput(0));
+
+            // Frequencies, low ones only (firmware Plan R26), and what the timer makes of them.
+            foreach (int hz in new[] { 1, 7, 100, 999, 1000 })
+            {
+                InternalTriggerFrequency set = device.SetInternalTriggerFrequency(hz);
+                output.WriteLine($"{hz} Hz: actual {set.ActualMilliHz} mHz");
+                Assert.Equal(hz, set.Hz);
+                Assert.InRange(set.ActualMilliHz, hz * 990L, hz * 1010L);
+                Assert.Equal(set, device.GetInternalTriggerFrequency());
+            }
+
+            Rejected(RejectCode.Range, () => device.SetInternalTriggerFrequency(0), "0 Hz");
+            Rejected(RejectCode.Range, () => device.SetInternalTriggerFrequency(100_001), "100001 Hz");
+            Assert.Equal(1000, device.GetInternalTriggerFrequency().Hz);
+
+            // A set of an output that is off stops no burst.
+            Assert.All(new[] { 0, 1 }, o => Assert.False(device.GetTriggerCounters(o).Busy));
+        }
+        finally
+        {
+            device.SetTriggerOutput(old[0]);
+            device.SetTriggerOutput(old[1]);
+            device.SetInternalTriggerFrequency(oldFrequency.Hz);
+        }
+
+        Assert.Equal(old, new[] { device.GetTriggerOutput(0), device.GetTriggerOutput(1) });
+        Assert.Equal(oldFrequency, device.GetInternalTriggerFrequency());
+        Assert.Equal(oldMode, device.GetOperationMode());       // the trigger commands do not change the mode
+    }
+
+    /// <summary>
+    /// Enables one Trigger Output with the internal trigger at 10 Hz for about 2 s and watches its counters, then
+    /// makes a burst longer than the trigger period, clears the counters, switches the output off and puts
+    /// everything back. Real pulses leave the connector: runs only for the output the developer named.
+    /// </summary>
+    [HardwareFact(TriggerOutputVariable)]
+    public void Serial_RunsOneTriggerOutput()
+    {
+        int index = int.Parse(Environment.GetEnvironmentVariable(TriggerOutputVariable)!.Trim(), CultureInfo.InvariantCulture) - 1;
+        using IControlDevice device = _connector.Open(new SerialLink(Environment.GetEnvironmentVariable(SerialVariable)!.Trim()));
+        TriggerOutputSettings old = device.GetTriggerOutput(index);
+        InternalTriggerFrequency oldFrequency = device.GetInternalTriggerFrequency();
+        Assert.False(old.On, "The Trigger Output is on already; the test changes nothing then.");
+        try
+        {
+            // 10 Hz, 2 pulses of 100 us every 200 us: a burst of 400 us in a period of 100 ms.
+            device.SetInternalTriggerFrequency(10);
+            var burst = new TriggerOutputSettings(index, false, TriggerOutputSettings.SourceInternal, RetriggerMode.Restart, 1000, 1000, 2);
+            Assert.Equal(burst, device.SetTriggerOutput(burst));
+            Assert.Equal(TriggerOutputCounters.Zero(index), device.ClearTriggerCounters(index) with { Busy = false });
+            Assert.True(device.SetTriggerOutputOn(index, true));
+            Thread.Sleep(2000);
+            TriggerOutputCounters run = device.GetTriggerCounters(index);
+            output.WriteLine($"10 Hz for 2 s: {run}");
+            Assert.InRange(run.Fire, 15u, 25u);
+            Assert.InRange(run.Done, run.Fire - 1, run.Fire);
+            Assert.Equal((0u, 0u, 0u), (run.Drop, run.Restart, run.Late));
+
+            // A burst of 150 ms in the period of 100 ms, with times the program can set (1 ms, Plan D32): 75 pulses of
+            // 1 ms every 2 ms. Restart: it starts again and never completes.
+            TriggerOutputCounters afterSet = Counted(device, burst with { On = true, Delay = 10_000, Pulse = 10_000, Burst = 75 }, index);
+            output.WriteLine($"long burst, Restart, 1 s: {afterSet}");
+            Assert.True(afterSet.Restart >= 5, $"Restart {afterSet.Restart}");
+            Assert.Equal(0u, afterSet.Done);
+
+            // The same with Ignore: the triggers are dropped while it runs.
+            TriggerOutputCounters ignored = Counted(
+                device, burst with { On = true, Delay = 10_000, Pulse = 10_000, Burst = 75, Retrigger = RetriggerMode.Ignore }, index);
+            output.WriteLine($"long burst, Ignore, 1 s: {ignored}");
+            Assert.True(ignored.Drop >= 3, $"Drop {ignored.Drop}");
+            Assert.Equal(0u, ignored.Restart);
+        }
+        finally
+        {
+            device.SetTriggerOutputOn(index, false);
+            device.SetTriggerOutput(old with { On = false });
+            device.SetInternalTriggerFrequency(oldFrequency.Hz);
+        }
+
+        TriggerOutputCounters end = device.GetTriggerCounters(index);
+        output.WriteLine($"off: {end}");
+        Assert.False(end.Busy);
+        Assert.Equal(old, device.GetTriggerOutput(index));
+        Assert.Equal(oldFrequency, device.GetInternalTriggerFrequency());
+    }
+
+    /// <summary>Sets the output, clears its counters and reads them after 1 s.</summary>
+    private static TriggerOutputCounters Counted(IControlDevice device, TriggerOutputSettings settings, int index)
+    {
+        Assert.Equal(settings, device.SetTriggerOutput(settings));
+        device.ClearTriggerCounters(index);
+        Thread.Sleep(1000);
+        return device.GetTriggerCounters(index);
+    }
+
+    private void Rejected(RejectCode code, Action request, string what)
+    {
+        var ex = Assert.Throws<DeviceException>(request);
+        output.WriteLine($"{what}: {ex.Failure} {ex.RejectCode}");
+        Assert.True(ex.IsRejected(code), $"{what}: {ex.Failure} {ex.RejectCode}, expected {code}");
+    }
+
+    private void ReadTriggerState(LinkSettings link)
+    {
+        using IControlDevice device = _connector.Open(link);
+        DeviceInfo info = device.GetDeviceInfo();
+        InternalTriggerFrequency frequency = device.GetInternalTriggerFrequency();
+
+        output.WriteLine($"link: {device.LinkName}, firmware {device.GetVersion()}, trigger inputs {info.TriggerInputs}, trigger outputs {info.TriggerOutputs}");
+        output.WriteLine($"internal trigger: {frequency.Hz} Hz, actual {frequency.ActualMilliHz} mHz");
+        for (int o = 0; o < info.TriggerOutputs; o++)
+        {
+            TriggerOutputSettings settings = device.GetTriggerOutput(o);
+            TriggerOutputCounters counters = device.GetTriggerCounters(o);
+            output.WriteLine($"OUT {o + 1}: {settings}");
+            output.WriteLine($"OUT {o + 1}: {counters}");
+            Assert.Equal(o, settings.Output);
+            Assert.Equal(o, counters.Output);
+            Assert.True(settings.IsInRange);
+        }
+
+        Assert.Equal(2, info.TriggerOutputs);
+        Assert.InRange(frequency.Hz, InternalTriggerFrequency.HzMin, InternalTriggerFrequency.HzMax);
+        Assert.True(frequency.ActualMilliHz > 0);
+    }
+
     private void ReadState(LinkSettings link)
     {
         using IControlDevice device = _connector.Open(link);

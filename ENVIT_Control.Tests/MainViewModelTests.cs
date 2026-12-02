@@ -69,7 +69,7 @@ public sealed class MainViewModelTests : IDisposable
     {
         MainViewModel vm = Create(SimulatedDevice.Provisioned(), AccessMode.User, out _);
 
-        Assert.False(vm.Features.InternalTrigger);
+        Assert.True(vm.Features.InternalTrigger);       // not an Admin Mode part any more (Plan D10 as changed 2026-12-02)
         Assert.False(vm.Features.ProtocolLog);
         Assert.False(vm.Features.LanguageSwitch);
         Assert.Empty(vm.ProtocolLines);
@@ -90,7 +90,7 @@ public sealed class MainViewModelTests : IDisposable
         Assert.True(vm.Features.InternalTrigger);
         Assert.True(vm.Features.ProtocolLog);
         Assert.True(vm.Features.LanguageSwitch);
-        Assert.Equal(16, vm.ProtocolLines.Count);       // the eight requests of the connection
+        Assert.Equal(26, vm.ProtocolLines.Count);       // the thirteen requests of the connection
         Assert.Equal(("TX", "F0"), (vm.ProtocolLines[0].Direction, vm.ProtocolLines[0].Hex));
         Assert.Matches(@"^\d{2}:\d{2}:\d{2}\.\d{3}$", vm.ProtocolLines[0].Time);
     }

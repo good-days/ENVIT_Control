@@ -23,6 +23,19 @@ public sealed record InitialState(IReadOnlyList<int> Brightness, OutputState Out
     public const string StepBrightness = nameof(IControlDevice.GetBrightnessAll);
     public const string StepOutputs = nameof(IControlDevice.GetOutputState);
     public const string StepPsu = nameof(IControlDevice.GetPsuState);
+    public const string StepTriggerOutput = nameof(IControlDevice.GetTriggerOutput);
+    public const string StepInternalTrigger = nameof(IControlDevice.GetInternalTriggerFrequency);
+    public const string StepTriggerCounters = nameof(IControlDevice.GetTriggerCounters);
+
+    /// <summary>Settings of the Trigger Outputs of the device, index = output (Instruction v00.02.01 section 3).</summary>
+    public IReadOnlyList<TriggerOutputSettings> TriggerOutputs { get; init; } = [];
+
+    /// <summary>Frequency of the internal trigger source. Null when the device has no Trigger Output.</summary>
+    public InternalTriggerFrequency? InternalTrigger { get; init; }
+
+    /// <summary>Counters of the Trigger Outputs, index = output (Instruction v00.02.03 section 2). Empty where the
+    /// Trigger State is not shown (Plan D33).</summary>
+    public IReadOnlyList<TriggerOutputCounters> TriggerCounters { get; init; } = [];
 }
 
 /// <summary>
@@ -39,6 +52,9 @@ public sealed class DeviceSession : IDisposable
     private readonly object _gate = new();
     private DeviceStatus? _status;
     private int[] _brightness;
+    private TriggerOutputSettings[] _triggerOutputs;
+    private InternalTriggerFrequency? _internalTrigger;
+    private TriggerOutputCounters[] _triggerCounters;
     private bool _closed;
 
     internal DeviceSession(
@@ -59,6 +75,9 @@ public sealed class DeviceSession : IDisposable
         FirmwareName = result.FirmwareName;
         Info = result.Info;
         _brightness = initial is null ? [] : [.. initial.Brightness];
+        _triggerOutputs = initial is null ? [] : [.. initial.TriggerOutputs];
+        _internalTrigger = initial?.InternalTrigger;
+        _triggerCounters = initial is null ? [] : [.. initial.TriggerCounters];
         _status = initial is null || result.OperationMode is null
             ? null
             : new DeviceStatus(result.OperationMode.Value, initial.Output, initial.Psu);
@@ -115,6 +134,47 @@ public sealed class DeviceSession : IDisposable
         }
     }
 
+    /// <summary>Settings of the Trigger Outputs as the device last answered them, index = output. Empty in the
+    /// bootloader state. The device does not change them on its own, so they are read at the connection and after
+    /// a set only.</summary>
+    public IReadOnlyList<TriggerOutputSettings> TriggerOutputs
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _triggerOutputs];
+            }
+        }
+    }
+
+    /// <summary>Frequency of the internal trigger source as the device last answered it. Null in the bootloader
+    /// state and for a device without Trigger Output.</summary>
+    public InternalTriggerFrequency? InternalTrigger
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _internalTrigger;
+            }
+        }
+    }
+
+    /// <summary>Counters of the Trigger Outputs as the device last answered them, index = output. The counters of
+    /// an output that is on are read with every status read; the others at the connection and after a set
+    /// (Plan section 5.3). Empty and not read where the Trigger State is not shown: User Mode (Plan D33).</summary>
+    public IReadOnlyList<TriggerOutputCounters> TriggerCounters
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _triggerCounters];
+            }
+        }
+    }
+
     public bool IsLinkLost => _worker.IsLinkLost;
 
     /// <summary>The device stopped answering (Plan D22). Raised once.</summary>
@@ -127,6 +187,15 @@ public sealed class DeviceSession : IDisposable
 
     /// <summary>The brightness of one or more channels changed.</summary>
     public event EventHandler? BrightnessChanged;
+
+    /// <summary>The settings of a Trigger Output changed.</summary>
+    public event EventHandler? TriggerOutputsChanged;
+
+    /// <summary>The frequency of the internal trigger source changed.</summary>
+    public event EventHandler? InternalTriggerChanged;
+
+    /// <summary>A counter of a Trigger Output changed.</summary>
+    public event EventHandler? TriggerCountersChanged;
 
     /// <summary>Starts the periodic read. Call it after the event handlers are attached.</summary>
     public void Start() => _worker.StartPolling(_options.PollInterval, Poll);
@@ -188,6 +257,76 @@ public sealed class DeviceSession : IDisposable
         return state;
     });
 
+    /// <summary>
+    /// Sets all settings of a Trigger Output and returns the ones the device uses (Plan D31). The device stops a
+    /// running burst on every set, so the caller sends only when a value changed.
+    /// </summary>
+    public Task<TriggerOutputSettings> SetTriggerOutputAsync(TriggerOutputSettings settings) => _worker.RunAsync(device =>
+    {
+        TriggerOutputSettings applied = device.SetTriggerOutput(settings);
+        StoreTriggerOutput(applied);
+        AfterTriggerSet(device, applied.Output);
+        return applied;
+    });
+
+    /// <summary>
+    /// Reads the settings of a Trigger Output from the device again (the Read button, Plan D33) and returns them.
+    /// Where the Trigger State is shown, its counters are read too.
+    /// </summary>
+    public Task<TriggerOutputSettings> ReadTriggerOutputAsync(int output) => _worker.RunAsync(device =>
+    {
+        TriggerOutputSettings read = device.GetTriggerOutput(output);
+        StoreTriggerOutput(read);
+        AfterTriggerSet(device, output);
+        return read;
+    });
+
+    /// <summary>Enables or disables a Trigger Output and returns the state the device answered.</summary>
+    public Task<bool> SetTriggerOutputOnAsync(int output, bool on) => _worker.RunAsync(device =>
+    {
+        bool applied = device.SetTriggerOutputOn(output, on);
+        TriggerOutputSettings? known;
+        lock (_gate)
+        {
+            known = output >= 0 && output < _triggerOutputs.Length ? _triggerOutputs[output] : null;
+        }
+
+        if (known is not null)
+        {
+            StoreTriggerOutput(known with { On = applied });
+        }
+
+        AfterTriggerSet(device, output);
+        return applied;
+    });
+
+    /// <summary>Sets the counters of a Trigger Output to 0 and returns the counters the device read after it.</summary>
+    public Task<TriggerOutputCounters> ClearTriggerCountersAsync(int output) => _worker.RunAsync(device =>
+    {
+        TriggerOutputCounters cleared = device.ClearTriggerCounters(output);
+        StoreTriggerCounters([cleared]);
+        return cleared;
+    });
+
+    /// <summary>Sets the frequency of the internal trigger source and returns what the device answered.</summary>
+    public Task<InternalTriggerFrequency> SetInternalTriggerFrequencyAsync(int hz) => _worker.RunAsync(device =>
+    {
+        InternalTriggerFrequency applied = device.SetInternalTriggerFrequency(hz);
+        bool changed;
+        lock (_gate)
+        {
+            changed = _internalTrigger != applied;
+            _internalTrigger = applied;
+        }
+
+        if (changed)
+        {
+            InternalTriggerChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        return applied;
+    });
+
     /// <summary>Saves the user data of the device (Plan D28). Takes up to about 4 s.</summary>
     public Task SaveUserDataAsync() => _worker.RunAsync(device => device.SaveUserData());
 
@@ -241,7 +380,8 @@ public sealed class DeviceSession : IDisposable
     }
 
     /// <summary>Reads what a session of an application starts with. Runs before the worker exists.</summary>
-    internal static InitialState ReadInitialState(IControlDevice device, out string step)
+    /// <param name="readTriggerState">True where the Trigger State is shown (<see cref="SessionFeatures.TriggerOutputState"/>).</param>
+    internal static InitialState ReadInitialState(IControlDevice device, DeviceInfo info, bool readTriggerState, out string step)
     {
         step = InitialState.StepBrightness;
         IReadOnlyList<int> brightness = device.GetBrightnessAll();
@@ -249,7 +389,116 @@ public sealed class DeviceSession : IDisposable
         OutputState outputs = device.GetOutputState();
         step = InitialState.StepPsu;
         PsuState psu = device.GetPsuState();
-        return new InitialState(brightness, outputs, psu);
+
+        // The protocol has two Trigger Outputs; a device without one is not asked.
+        int count = Math.Clamp(info.TriggerOutputs, 0, TriggerOutputSettings.MaxOutputs);
+        var triggerOutputs = new TriggerOutputSettings[count];
+        step = InitialState.StepTriggerOutput;
+        for (int output = 0; output < count; output++)
+        {
+            triggerOutputs[output] = device.GetTriggerOutput(output);
+        }
+
+        InternalTriggerFrequency? internalTrigger = null;
+        if (count > 0)
+        {
+            step = InitialState.StepInternalTrigger;
+            internalTrigger = device.GetInternalTriggerFrequency();
+        }
+
+        var triggerCounters = new TriggerOutputCounters[readTriggerState ? count : 0];
+        step = InitialState.StepTriggerCounters;
+        for (int output = 0; output < triggerCounters.Length; output++)
+        {
+            triggerCounters[output] = device.GetTriggerCounters(output);
+        }
+
+        return new InitialState(brightness, outputs, psu)
+        {
+            TriggerOutputs = triggerOutputs,
+            InternalTrigger = internalTrigger,
+            TriggerCounters = triggerCounters,
+        };
+    }
+
+    /// <summary>A set stops a running burst and counts it (Abort): read the counters of the output right away. An
+    /// output that is switched off is not read by the periodic read any more, so this is its last value. A failure
+    /// here is left to the periodic read.</summary>
+    private void AfterTriggerSet(IControlDevice device, int output)
+    {
+        try
+        {
+            ReadTriggerCounters(device, o => o.Output == output);
+        }
+        catch (DeviceException)
+        {
+        }
+    }
+
+    /// <summary>Reads the counters of the Trigger Outputs chosen: one request each, the protocol has no read of
+    /// both.</summary>
+    private void ReadTriggerCounters(IControlDevice device, Func<TriggerOutputSettings, bool> chosen)
+    {
+        if (!Features.TriggerOutputState)
+        {
+            return;     // not shown, not read (Plan D33)
+        }
+
+        TriggerOutputSettings[] outputs;
+        lock (_gate)
+        {
+            outputs = [.. _triggerOutputs];
+        }
+
+        var read = new List<TriggerOutputCounters>(outputs.Length);
+        foreach (TriggerOutputSettings output in outputs)
+        {
+            if (chosen(output))
+            {
+                read.Add(device.GetTriggerCounters(output.Output));
+            }
+        }
+
+        StoreTriggerCounters(read);
+    }
+
+    private void StoreTriggerCounters(IReadOnlyList<TriggerOutputCounters> read)
+    {
+        bool changed = false;
+        lock (_gate)
+        {
+            foreach (TriggerOutputCounters counters in read)
+            {
+                if (counters.Output >= 0 && counters.Output < _triggerCounters.Length && _triggerCounters[counters.Output] != counters)
+                {
+                    _triggerCounters[counters.Output] = counters;
+                    changed = true;
+                }
+            }
+        }
+
+        if (changed)
+        {
+            TriggerCountersChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void StoreTriggerOutput(TriggerOutputSettings applied)
+    {
+        bool changed = false;
+        lock (_gate)
+        {
+            if (applied.Output >= 0 && applied.Output < _triggerOutputs.Length)
+            {
+                changed = _triggerOutputs[applied.Output] != applied;
+                _triggerOutputs[applied.Output] = applied;
+            }
+        }
+
+        if (changed)
+        {
+            TriggerOutputsChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private void Release()
@@ -286,6 +535,9 @@ public sealed class DeviceSession : IDisposable
         }
 
         ReadStatus(device);
+
+        // The counters of an output that is off do not move.
+        ReadTriggerCounters(device, output => output.On);
     }
 
     /// <summary>One status read: three requests. The first request without an answer ends it, so a dead link costs
@@ -387,7 +639,8 @@ public sealed class SessionConnector(IDeviceConnector connector, SessionOptions?
             string step = string.Empty;
             try
             {
-                initial = DeviceSession.ReadInitialState(device, out step);
+                bool readTriggerState = SessionFeatures.For(mode, result.State, result.Info).TriggerOutputState;
+                initial = DeviceSession.ReadInitialState(device, result.Info!, readTriggerState, out step);
             }
             catch (DeviceException ex)
             {

@@ -21,6 +21,10 @@ public sealed class SimulatedDevice : IControlDevice
     public const byte CommandOutputState = 0x9B;
     public const byte CommandPsuState = 0x97;
     public const byte CommandSave = 0xFF;
+    public const byte CommandTriggerAll = 0xA3;
+    public const byte CommandTriggerOnOff = 0xA4;
+    public const byte CommandInternalTrigger = 0xA8;
+    public const byte CommandTriggerCounters = 0xA9;
 
     private readonly int[] _brightness = new int[32];
     private readonly List<(int Channel, int Value)> _brightnessRequests = [];
@@ -380,6 +384,162 @@ public sealed class SimulatedDevice : IControlDevice
 
         SaveCount++;
         Leave(CommandSave, true);
+    }
+
+    // ---- Trigger Outputs and the internal trigger source (Instruction v00.02.01 section 4) ----
+
+    private readonly TriggerOutputSettings[] _triggerOutputs =
+    [
+        DefaultTriggerOutput(0), DefaultTriggerOutput(1),
+    ];
+
+    private readonly TriggerOutputCounters[] _triggerCounters =
+    [
+        TriggerOutputCounters.Zero(0), TriggerOutputCounters.Zero(1),
+    ];
+
+    private readonly List<TriggerOutputSettings> _triggerSets = [];
+
+    /// <summary>Settings of a Trigger Output after a reset without saved user data (firmware defaults).</summary>
+    public static TriggerOutputSettings DefaultTriggerOutput(int output) =>
+        new(output, On: false, TriggerOutputSettings.SourceInternal, RetriggerMode.Restart, Delay: 10, Pulse: 10, Burst: 1);
+
+    /// <summary>Settings of the Trigger Outputs, index = output.</summary>
+    public IReadOnlyList<TriggerOutputSettings> TriggerOutputs => [.. _triggerOutputs];
+
+    /// <summary>Every accepted set of all settings (0xA3), in order.</summary>
+    public IReadOnlyList<TriggerOutputSettings> TriggerSets
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _triggerSets];
+            }
+        }
+    }
+
+    /// <summary>Frequency set for the internal trigger source.</summary>
+    public int InternalTriggerHz { get; set; } = 1;
+
+    /// <summary>The clock the simulated timer divides. A made-up rule of the simulation: the device answers its
+    /// own value.</summary>
+    public const long InternalTriggerClockHz = 240_000_000;
+
+    /// <summary>What the simulated timer makes of a frequency, in 1/1000 Hz.</summary>
+    public static long ActualMilliHzOf(int hz)
+    {
+        long divider = (long)Math.Round((double)InternalTriggerClockHz / hz, MidpointRounding.AwayFromZero);
+        // Rounded to the nearest mHz, as the device answers (999 Hz: 999001 mHz, measured 2026-12-02).
+        return (InternalTriggerClockHz * 1000 + divider / 2) / divider;
+    }
+
+    /// <summary>Sets a Trigger Output as if it had been set before the connection.</summary>
+    public void PresetTrigger(TriggerOutputSettings settings) => _triggerOutputs[settings.Output] = settings;
+
+    /// <summary>Sets the counters of a Trigger Output as the device would have counted them.</summary>
+    public void PresetCounters(TriggerOutputCounters counters) => _triggerCounters[counters.Output] = counters;
+
+    public TriggerOutputSettings GetTriggerOutput(int output)
+    {
+        Enter(nameof(GetTriggerOutput), CommandTriggerAll);
+        RejectInBootloader(CommandTriggerAll);
+        CheckOutput(CommandTriggerAll, output);
+        return Leave(CommandTriggerAll, _triggerOutputs[output]);
+    }
+
+    public TriggerOutputSettings SetTriggerOutput(TriggerOutputSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        Enter(nameof(SetTriggerOutput), CommandTriggerAll);
+        RejectInBootloader(CommandTriggerAll);
+        CheckOutput(CommandTriggerAll, settings.Output);
+        if (!settings.IsInRange)
+        {
+            throw Reject(CommandTriggerAll, RejectCode.Range);
+        }
+
+        // Range first, then the source the device does not have (firmware: check_fields).
+        if (settings.Source != TriggerOutputSettings.SourceInternal && settings.Source > Info.TriggerInputs)
+        {
+            throw Reject(CommandTriggerAll, RejectCode.Unsupported);
+        }
+
+        Reprogram(settings.Output);
+        _triggerOutputs[settings.Output] = settings;
+        lock (_lock)
+        {
+            _triggerSets.Add(settings);
+        }
+
+        return Leave(CommandTriggerAll, settings);
+    }
+
+    public bool SetTriggerOutputOn(int output, bool on)
+    {
+        Enter(nameof(SetTriggerOutputOn), CommandTriggerOnOff);
+        RejectInBootloader(CommandTriggerOnOff);
+        CheckOutput(CommandTriggerOnOff, output);
+        Reprogram(output);
+        _triggerOutputs[output] = _triggerOutputs[output] with { On = on };
+        return Leave(CommandTriggerOnOff, on);
+    }
+
+    public TriggerOutputCounters GetTriggerCounters(int output)
+    {
+        Enter(nameof(GetTriggerCounters), CommandTriggerCounters);
+        RejectInBootloader(CommandTriggerCounters);
+        CheckOutput(CommandTriggerCounters, output);
+        return Leave(CommandTriggerCounters, _triggerCounters[output]);
+    }
+
+    public TriggerOutputCounters ClearTriggerCounters(int output)
+    {
+        Enter(nameof(ClearTriggerCounters), CommandTriggerCounters);
+        RejectInBootloader(CommandTriggerCounters);
+        CheckOutput(CommandTriggerCounters, output);
+
+        // A running burst goes on: only the numbers go to 0.
+        _triggerCounters[output] = TriggerOutputCounters.Zero(output) with { Busy = _triggerCounters[output].Busy };
+        return Leave(CommandTriggerCounters, _triggerCounters[output]);
+    }
+
+    public InternalTriggerFrequency GetInternalTriggerFrequency()
+    {
+        Enter(nameof(GetInternalTriggerFrequency), CommandInternalTrigger);
+        RejectInBootloader(CommandInternalTrigger);
+        return Leave(CommandInternalTrigger, new InternalTriggerFrequency(InternalTriggerHz, ActualMilliHzOf(InternalTriggerHz)));
+    }
+
+    public InternalTriggerFrequency SetInternalTriggerFrequency(int hz)
+    {
+        Enter(nameof(SetInternalTriggerFrequency), CommandInternalTrigger);
+        RejectInBootloader(CommandInternalTrigger);
+        if (hz is < InternalTriggerFrequency.HzMin or > InternalTriggerFrequency.HzMax)
+        {
+            throw Reject(CommandInternalTrigger, RejectCode.Range);
+        }
+
+        InternalTriggerHz = hz;
+        return Leave(CommandInternalTrigger, new InternalTriggerFrequency(hz, ActualMilliHzOf(hz)));
+    }
+
+    private void CheckOutput(byte command, int output)
+    {
+        if (output is < 0 or >= TriggerOutputSettings.MaxOutputs)
+        {
+            throw Reject(command, RejectCode.Range);
+        }
+    }
+
+    /// <summary>Every accepted set reprograms the output: a burst that runs is stopped and counted as aborted.</summary>
+    private void Reprogram(int output)
+    {
+        TriggerOutputCounters counters = _triggerCounters[output];
+        if (counters.Busy)
+        {
+            _triggerCounters[output] = counters with { Busy = false, Abort = counters.Abort + 1 };
+        }
     }
 
     /// <summary>Sets a brightness as if it had been set before the connection.</summary>

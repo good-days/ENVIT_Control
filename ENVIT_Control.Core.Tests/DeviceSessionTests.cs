@@ -103,7 +103,7 @@ public class DeviceSessionTests
         Assert.Equal(AccessMode.Admin, session.Mode);
         Assert.Equal(FirmwareNames.Application, session.FirmwareName);
         Assert.True(session.Features.ProtocolLog);
-        Assert.Equal(16, session.ProtocolLog.Count);    // eight requests, each sent and received
+        Assert.Equal(26, session.ProtocolLog.Count);    // thirteen requests, each sent and received
         Assert.Equal("TX", session.ProtocolLog.Snapshot()[0].Direction);
         Assert.Equal("F0", session.ProtocolLog.Snapshot()[0].HexText);
     }
@@ -253,7 +253,9 @@ public class DeviceSessionTests
         Assert.True(f.Continuous);
         Assert.True(f.TriggerOutput);
         Assert.True(f.DataSave);
-        Assert.False(f.InternalTrigger);
+        Assert.True(f.InternalTrigger);         // both modes (Plan D10 as changed 2026-12-02)
+        Assert.False(f.TriggerOutputRetrigger); // Admin Mode only (Plan D33)
+        Assert.False(f.TriggerOutputState);
         Assert.False(f.ProtocolLog);
         Assert.False(f.LanguageSwitch);
         Assert.Equal([ConfigurationTab.Network], f.ConfigurationTabs);
@@ -266,11 +268,26 @@ public class DeviceSessionTests
 
         Assert.True(f.Continuous);
         Assert.True(f.InternalTrigger);
+        Assert.True(f.TriggerOutputRetrigger);
+        Assert.True(f.TriggerOutputState);
         Assert.True(f.ProtocolLog);
         Assert.True(f.LanguageSwitch);
         Assert.Equal(
             [ConfigurationTab.Network, ConfigurationTab.Calibration, ConfigurationTab.Update, ConfigurationTab.Factory, ConfigurationTab.Psu, ConfigurationTab.System],
             f.ConfigurationTabs);
+    }
+
+    [Fact]
+    public void Features_InternalTrigger_NeedsATriggerOutput()
+    {
+        DeviceInfo without = SimulatedDevice.DefaultInfo with { TriggerOutputs = 0 };
+
+        Assert.False(SessionFeatures.For(AccessMode.User, DeviceState.Application, without).InternalTrigger);
+        Assert.False(SessionFeatures.For(AccessMode.Admin, DeviceState.Application, without).InternalTrigger);
+        Assert.False(SessionFeatures.For(AccessMode.Admin, DeviceState.Application, without).TriggerOutput);
+        Assert.False(SessionFeatures.For(AccessMode.Admin, DeviceState.Application, without).TriggerOutputRetrigger);
+        Assert.False(SessionFeatures.For(AccessMode.Admin, DeviceState.Application, without).TriggerOutputState);
+        Assert.False(SessionFeatures.For(AccessMode.Admin, DeviceState.Bootloader, null).TriggerOutputState);
     }
 
     [Fact]

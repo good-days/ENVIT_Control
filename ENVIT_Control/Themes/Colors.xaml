@@ -7,6 +7,7 @@
     <SolidColorBrush x:Key="Brush.Danger" Color="#C62828" />
     <SolidColorBrush x:Key="Brush.Ok" Color="#2E7D32" />
     <SolidColorBrush x:Key="Brush.Warning" Color="#B26A00" />
+    <SolidColorBrush x:Key="Brush.Edited" Color="#FFF3CF" />
     <SolidColorBrush x:Key="Brush.Text" Color="#222222" />
     <SolidColorBrush x:Key="Brush.TextMuted" Color="#646464" />
     <SolidColorBrush x:Key="Brush.OnPrimary" Color="#FFFFFF" />

@@ -120,4 +120,53 @@ Recovery 상태의 Device는 Master Key만 받습니다.</value></data>
   <data name="Msg_DeviceAbnormal" xml:space="preserve"><value>Device가 모든 출력을 막고 있습니다: {0}.</value></data>
   <data name="Msg_DeviceVerifying" xml:space="preserve"><value>PSU 검증이 진행 중입니다. 끝날 때까지 설정을 받지 않습니다.</value></data>
   <data name="Msg_DeviceNormal" xml:space="preserve"><value>Device가 다시 동작할 수 있습니다.</value></data>
+  <data name="Trig_SourceInternal" xml:space="preserve"><value>Internal</value></data>
+  <data name="Trig_RetriggerRestart" xml:space="preserve"><value>다시 시작</value></data>
+  <data name="Trig_RetriggerIgnore" xml:space="preserve"><value>무시</value></data>
+  <data name="Msg_TriggerApplied" xml:space="preserve"><value>{0}: 설정을 적용했습니다.</value></data>
+  <data name="Msg_TriggerRejected" xml:space="preserve"><value>{0}: 설정이 받아들여지지 않았습니다({1}).</value></data>
+  <data name="Trig_OutlastsRestart" xml:space="preserve"><value>Burst 하나가 {0} µs인데 Internal Trigger는 {1} µs마다 옵니다. Burst가 끝나기 전에 다시 시작되어 끝나지 않습니다.</value></data>
+  <data name="Trig_OutlastsIgnore" xml:space="preserve"><value>Burst 하나가 {0} µs인데 Internal Trigger는 {1} µs마다 옵니다. Burst가 도는 동안의 Trigger는 버려집니다.</value></data>
+  <data name="Trig_Source" xml:space="preserve"><value>Source</value></data>
+  <data name="Trig_Retrigger" xml:space="preserve"><value>Retrigger</value></data>
+  <data name="Trig_Delay" xml:space="preserve"><value>Delay (µs)</value></data>
+  <data name="Trig_Pulse" xml:space="preserve"><value>Pulse (µs)</value></data>
+  <data name="Trig_Burst" xml:space="preserve"><value>Burst</value></data>
+  <data name="Trig_Apply" xml:space="preserve"><value>적용</value></data>
+  <data name="Trig_Revert" xml:space="preserve"><value>되돌리기</value></data>
+  <data name="Trig_ApplyToolTip" xml:space="preserve"><value>고친 설정을 Device에 보냅니다. 진행 중인 Burst는 중단됩니다.</value></data>
+  <data name="Trig_RevertToolTip" xml:space="preserve"><value>아직 적용하지 않은 수정을 버리고 마지막으로 읽은 Device의 설정으로 되돌립니다. 보내는 것은 없습니다.</value></data>
+  <data name="Trig_DelayToolTip" xml:space="preserve"><value>Trigger에서 첫 Pulse까지의 시간, 0.0 ~ 1000.0 µs(1 ms)</value></data>
+  <data name="Trig_PulseToolTip" xml:space="preserve"><value>Pulse가 High인 시간, 0.1 ~ 1000.0 µs(1 ms). Pulse는 Delay + Pulse마다 되풀이됩니다.</value></data>
+  <data name="Trig_BurstToolTip" xml:space="preserve"><value>Trigger 한 번의 Pulse 수, 1 ~ 65535</value></data>
+  <data name="Msg_CountersClearFailed" xml:space="preserve"><value>{0}: Counter를 지울 수 없습니다({1}).</value></data>
+  <data name="Msg_CountersLate" xml:space="preserve"><value>{0}: Device가 Timer 처리 지연을 알립니다(Late {1}). Pulse의 시간이 어긋났을 수 있습니다.</value></data>
+  <data name="Trig_Fire" xml:space="preserve"><value>Fire</value></data>
+  <data name="Trig_Done" xml:space="preserve"><value>Done</value></data>
+  <data name="Trig_Drop" xml:space="preserve"><value>Drop</value></data>
+  <data name="Trig_Restart" xml:space="preserve"><value>Restart</value></data>
+  <data name="Trig_Abort" xml:space="preserve"><value>Abort</value></data>
+  <data name="Trig_Late" xml:space="preserve"><value>Late</value></data>
+  <data name="Trig_Clear" xml:space="preserve"><value>지우기</value></data>
+  <data name="Trig_ClearToolTip" xml:space="preserve"><value>이 Output의 Counter를 0으로 합니다. 진행 중인 Burst는 계속됩니다.</value></data>
+  <data name="Trig_BusyToolTip" xml:space="preserve"><value>Burst가 도는 동안 켜짐</value></data>
+  <data name="Trig_FireToolTip" xml:space="preserve"><value>시작한 Burst 수(다시 시작 포함)</value></data>
+  <data name="Trig_DoneToolTip" xml:space="preserve"><value>끝까지 낸 Burst 수</value></data>
+  <data name="Trig_DropToolTip" xml:space="preserve"><value>Burst가 도는 동안 버린 Trigger 수(무시)</value></data>
+  <data name="Trig_RestartToolTip" xml:space="preserve"><value>끝나기 전에 다시 시작한 횟수(다시 시작)</value></data>
+  <data name="Trig_AbortToolTip" xml:space="preserve"><value>설정을 바꿔 중단된 Burst 수</value></data>
+  <data name="Trig_LateToolTip" xml:space="preserve"><value>Device의 Timer 처리 지연 횟수. 0이어야 합니다.</value></data>
+  <data name="Trig_Actual" xml:space="preserve"><value>실제 {0} Hz</value></data>
+  <data name="Msg_FrequencyApplied" xml:space="preserve"><value>Internal Trigger: {0} Hz(실제 {1} Hz).</value></data>
+  <data name="Msg_FrequencyRejected" xml:space="preserve"><value>Internal Trigger: 주파수가 받아들여지지 않았습니다({0}).</value></data>
+  <data name="Trig_Hz" xml:space="preserve"><value>Hz</value></data>
+  <data name="Trig_FrequencyToolTip" xml:space="preserve"><value>Internal Trigger의 주파수, 1 ~ 100000 Hz. Source가 Internal인 Trigger Output이 모두 이 값을 씁니다.</value></data>
+  <data name="Trig_FrequencyApplyToolTip" xml:space="preserve"><value>주파수를 Device에 보냅니다.</value></data>
+  <data name="Trig_ActualToolTip" xml:space="preserve"><value>Device의 Timer가 실제로 만드는 주파수. 설정값과 조금 다를 수 있습니다.</value></data>
+  <data name="Trig_Output" xml:space="preserve"><value>CH</value></data>
+  <data name="Trig_OnOff" xml:space="preserve"><value>On / Off</value></data>
+  <data name="Msg_TriggerRead" xml:space="preserve"><value>{0}: Device에서 설정을 읽었습니다.</value></data>
+  <data name="Msg_TriggerReadFailed" xml:space="preserve"><value>{0}: 설정을 읽을 수 없습니다({1}).</value></data>
+  <data name="Trig_Read" xml:space="preserve"><value>읽기</value></data>
+  <data name="Trig_ReadToolTip" xml:space="preserve"><value>이 Output의 현재 설정을 Device에서 읽어 보입니다. 아직 적용하지 않은 값은 읽은 값으로 바뀝니다.</value></data>
 </root>

@@ -90,6 +90,17 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (!IsBootloader && info is not null)
         {
             Continuous = new ContinuousViewModel(session, post, AddMessage);
+            // The internal trigger first: its line of a new frequency comes before what the Trigger Output area
+            // tells about it.
+            if (Features.InternalTrigger && session.InternalTrigger is not null)
+            {
+                InternalTrigger = new InternalTriggerViewModel(session, post, AddMessage);
+            }
+
+            if (session.TriggerOutputs.Count > 0)
+            {
+                TriggerOutput = new TriggerOutputViewModel(session, post, AddMessage);
+            }
         }
     }
 
@@ -139,6 +150,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Continuous area: brightness and on / off of the LED channels. Null in the bootloader state.</summary>
     public ContinuousViewModel? Continuous { get; }
+
+    /// <summary>Trigger Output area: the settings of the Trigger Outputs. Null in the bootloader state and for a
+    /// device without Trigger Output.</summary>
+    public TriggerOutputViewModel? TriggerOutput { get; }
+
+    /// <summary>Internal trigger of the Trigger header: the frequency, in both modes (Plan D10). Null in the
+    /// bootloader state and for a device without Trigger Output.</summary>
+    public InternalTriggerViewModel? InternalTrigger { get; }
 
     public ObservableCollection<MessageLine> Messages { get; } = [];
 
@@ -236,6 +255,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         _disposed = true;
         Continuous?.Dispose();
+        TriggerOutput?.Dispose();
+        InternalTrigger?.Dispose();
         _loc.PropertyChanged -= OnLanguageChanged;
         _session.OperationModeChanged -= OnOperationModeChanged;
         _session.LinkLost -= OnLinkLost;
