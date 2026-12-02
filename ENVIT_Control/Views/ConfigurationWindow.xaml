@@ -18,6 +18,37 @@
             <Setter Property="Margin" Value="0,0,12,0" />
         </Style>
 
+        <!-- An IPv4 address in four boxes, as in the Connection Window (Plan D37). A box that waits for Apply is
+             marked; a box that is not valid has a red border. -->
+        <DataTemplate DataType="{x:Type vm:AddressFieldViewModel}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBox Grid.Column="0" Style="{StaticResource Setting.Number}" Tag="{Binding State1}" MaxLength="3"
+                         Text="{Binding Part1, UpdateSourceTrigger=PropertyChanged}"
+                         PreviewTextInput="OnNumberInput" GotKeyboardFocus="OnFieldFocus" />
+                <TextBlock Grid.Column="1" Text="." HorizontalAlignment="Center" VerticalAlignment="Bottom" />
+                <TextBox Grid.Column="2" Style="{StaticResource Setting.Number}" Tag="{Binding State2}" MaxLength="3"
+                         Text="{Binding Part2, UpdateSourceTrigger=PropertyChanged}"
+                         PreviewTextInput="OnNumberInput" GotKeyboardFocus="OnFieldFocus" />
+                <TextBlock Grid.Column="3" Text="." HorizontalAlignment="Center" VerticalAlignment="Bottom" />
+                <TextBox Grid.Column="4" Style="{StaticResource Setting.Number}" Tag="{Binding State3}" MaxLength="3"
+                         Text="{Binding Part3, UpdateSourceTrigger=PropertyChanged}"
+                         PreviewTextInput="OnNumberInput" GotKeyboardFocus="OnFieldFocus" />
+                <TextBlock Grid.Column="5" Text="." HorizontalAlignment="Center" VerticalAlignment="Bottom" />
+                <TextBox Grid.Column="6" Style="{StaticResource Setting.Number}" Tag="{Binding State4}" MaxLength="3"
+                         Text="{Binding Part4, UpdateSourceTrigger=PropertyChanged}"
+                         PreviewTextInput="OnNumberInput" GotKeyboardFocus="OnFieldFocus" />
+            </Grid>
+        </DataTemplate>
+
         <!-- Network tab: the settings in the RAM of the device. A field that waits for Apply is marked; the buttons
              of the tab are Apply, Save, Read, Revert and Close (D36). -->
         <DataTemplate DataType="{x:Type vm:NetworkTabViewModel}">
@@ -44,8 +75,11 @@
                             Visibility="{Binding IsPending, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="{l:Tr Net_Pending}" TextWrapping="Wrap" />
                     </Border>
-                    <TextBlock Text="{Binding InUseText}" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding CableText}" Foreground="{StaticResource Brush.TextMuted}" Margin="0,3,0,0" />
+                    <!-- Admin Mode only (Plan D38). -->
+                    <StackPanel x:Name="StatusLines" Visibility="{Binding ShowsStatus, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{Binding InUseText}" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding CableText}" Foreground="{StaticResource Brush.TextMuted}" Margin="0,3,0,0" />
+                    </StackPanel>
                 </StackPanel>
 
                 <Grid>
@@ -60,7 +94,7 @@
                 <Grid IsEnabled="{Binding CanEdit}" VerticalAlignment="Top" HorizontalAlignment="Left">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" MinWidth="110" />
-                        <ColumnDefinition Width="200" />
+                        <ColumnDefinition Width="230" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
@@ -78,22 +112,16 @@
                     </Border>
 
                     <TextBlock Grid.Row="1" Text="{l:Tr Net_Address}" Style="{StaticResource Form.Label}" />
-                    <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource Setting.Number}" Tag="{Binding AddressState}" MaxLength="15"
-                             Margin="0,0,0,8" ToolTip="{l:Tr Net_AddressToolTip}"
-                             Text="{Binding AddressText, UpdateSourceTrigger=PropertyChanged}"
-                             PreviewTextInput="OnAddressInput" GotKeyboardFocus="OnFieldFocus" />
+                    <ContentControl Grid.Row="1" Grid.Column="1" Content="{Binding Address}" Focusable="False"
+                                    Margin="0,0,0,8" ToolTip="{l:Tr Net_AddressToolTip}" />
 
                     <TextBlock Grid.Row="2" Text="{l:Tr Net_SubnetMask}" Style="{StaticResource Form.Label}" />
-                    <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Setting.Number}" Tag="{Binding SubnetMaskState}" MaxLength="15"
-                             Margin="0,0,0,8" ToolTip="{l:Tr Net_SubnetMaskToolTip}"
-                             Text="{Binding SubnetMaskText, UpdateSourceTrigger=PropertyChanged}"
-                             PreviewTextInput="OnAddressInput" GotKeyboardFocus="OnFieldFocus" />
+                    <ContentControl Grid.Row="2" Grid.Column="1" Content="{Binding SubnetMask}" Focusable="False"
+                                    Margin="0,0,0,8" ToolTip="{l:Tr Net_SubnetMaskToolTip}" />
 
                     <TextBlock Grid.Row="3" Text="{l:Tr Net_Gateway}" Style="{StaticResource Form.Label}" />
-                    <TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource Setting.Number}" Tag="{Binding GatewayState}" MaxLength="15"
-                             Margin="0,0,0,8" ToolTip="{l:Tr Net_GatewayToolTip}"
-                             Text="{Binding GatewayText, UpdateSourceTrigger=PropertyChanged}"
-                             PreviewTextInput="OnAddressInput" GotKeyboardFocus="OnFieldFocus" />
+                    <ContentControl Grid.Row="3" Grid.Column="1" Content="{Binding Gateway}" Focusable="False"
+                                    Margin="0,0,0,8" ToolTip="{l:Tr Net_GatewayToolTip}" />
 
                     <TextBlock Grid.Row="4" Text="{l:Tr Net_Port}" Style="{StaticResource Form.Label}" />
                     <TextBox Grid.Row="4" Grid.Column="1" Style="{StaticResource Setting.Number}" Tag="{Binding PortState}" MaxLength="5"

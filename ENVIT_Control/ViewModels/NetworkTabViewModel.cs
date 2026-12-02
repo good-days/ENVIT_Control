@@ -9,7 +9,6 @@ using ENVIT_Control.Core.Device;
 using ENVIT_Control.Core.Link;
 using ENVIT_Control.Core.Logging;
 using ENVIT_Control.Core.Session;
-using ENVIT_Control.Core.Settings;
 using ENVIT_Control.Localization;
 using ENVIT_Control.Services;
 
@@ -31,9 +30,6 @@ public sealed partial class NetworkTabViewModel : ObservableObject, IDisposable
     private NetworkSettings? _inRam;
     private NetworkStatus? _status;
     private ChoiceOption<EthernetProtocol> _mode;
-    private string _addressText = string.Empty;
-    private string _subnetMaskText = string.Empty;
-    private string _gatewayText = string.Empty;
     private string _portText = string.Empty;
     private bool _disposed;
 
@@ -57,8 +53,25 @@ public sealed partial class NetworkTabViewModel : ObservableObject, IDisposable
             new ChoiceOption<EthernetProtocol>(EthernetProtocol.Tcp, () => "TCP"),
         ];
         _mode = Modes[0];
+        Address = new AddressFieldViewModel(NetworkRules.IsHostAddress, () => AddressChanged(nameof(AddressText)));
+        SubnetMask = new AddressFieldViewModel(NetworkRules.IsSubnetMask, () => AddressChanged(nameof(SubnetMaskText)));
+        Gateway = new AddressFieldViewModel(NetworkRules.IsGateway, () => AddressChanged(nameof(GatewayText)));
         _loc.PropertyChanged += OnLanguageChanged;
     }
+
+    /// <summary>IPv4 address of the device, in four boxes (Plan D37).</summary>
+    public AddressFieldViewModel Address { get; }
+
+    public AddressFieldViewModel SubnetMask { get; }
+
+    /// <summary>Gateway address; 0.0.0.0 means none.</summary>
+    public AddressFieldViewModel Gateway { get; }
+
+    /// <summary>
+    /// True when the tab shows what the device uses at this moment and the state of its Ethernet cable: Admin Mode
+    /// only (Plan D38). The note about settings that wait for Apply is shown in both modes.
+    /// </summary>
+    public bool ShowsStatus => _session.Features.NetworkStatusText;
 
     /// <summary>The settings in the RAM of the device as last read. Null before the first read.</summary>
     public NetworkSettings? InRam => _inRam;
@@ -123,42 +136,23 @@ public sealed partial class NetworkTabViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>IPv4 address of the device, dotted.</summary>
+    /// <summary>The four boxes of the IP address joined with dots; setting it fills the boxes.</summary>
     public string AddressText
     {
-        get => _addressText;
-        set
-        {
-            if (SetProperty(ref _addressText, value ?? string.Empty))
-            {
-                EditsChanged();
-            }
-        }
+        get => Address.Text;
+        set => Address.Text = value;
     }
 
     public string SubnetMaskText
     {
-        get => _subnetMaskText;
-        set
-        {
-            if (SetProperty(ref _subnetMaskText, value ?? string.Empty))
-            {
-                EditsChanged();
-            }
-        }
+        get => SubnetMask.Text;
+        set => SubnetMask.Text = value;
     }
 
-    /// <summary>Gateway address; 0.0.0.0 means none.</summary>
     public string GatewayText
     {
-        get => _gatewayText;
-        set
-        {
-            if (SetProperty(ref _gatewayText, value ?? string.Empty))
-            {
-                EditsChanged();
-            }
-        }
+        get => Gateway.Text;
+        set => Gateway.Text = value;
     }
 
     /// <summary>Port of the device, 1 to 65535.</summary>
@@ -176,11 +170,11 @@ public sealed partial class NetworkTabViewModel : ObservableObject, IDisposable
 
     public EditState ModeState => _inRam is null || _mode.Value == _inRam.Mode ? EditState.Same : EditState.Edited;
 
-    public EditState AddressState => AddressStateOf(_addressText, NetworkRules.IsHostAddress, _inRam?.Address);
+    public EditState AddressState => Address.State;
 
-    public EditState SubnetMaskState => AddressStateOf(_subnetMaskText, NetworkRules.IsSubnetMask, _inRam?.SubnetMask);
+    public EditState SubnetMaskState => SubnetMask.State;
 
-    public EditState GatewayState => AddressStateOf(_gatewayText, NetworkRules.IsGateway, _inRam?.Gateway);
+    public EditState GatewayState => Gateway.State;
 
     public EditState PortState =>
         !TickText.TryParseCount(_portText, NetworkRules.PortMin, NetworkRules.PortMax, out int port) ? EditState.Invalid
@@ -262,9 +256,9 @@ public sealed partial class NetworkTabViewModel : ObservableObject, IDisposable
     /// <summary>The settings on the screen. False while a field is not valid.</summary>
     internal bool TryRead(out NetworkSettings wanted)
     {
-        bool valid = ConnectionSettings.TryParseAddress(_addressText.Trim(), out IPAddress address);
-        valid &= ConnectionSettings.TryParseAddress(_subnetMaskText.Trim(), out IPAddress mask);
-        valid &= ConnectionSettings.TryParseAddress(_gatewayText.Trim(), out IPAddress gateway);
+        bool valid = Address.TryRead(out IPAddress address);
+        valid &= SubnetMask.TryRead(out IPAddress mask);
+        valid &= Gateway.TryRead(out IPAddress gateway);
         valid &= TickText.TryParseCount(_portText, NetworkRules.PortMin, NetworkRules.PortMax, out int port);
         wanted = new NetworkSettings(_mode.Value, port, address, mask, gateway);
         return valid && wanted.IsValid;
@@ -289,21 +283,9 @@ public sealed partial class NetworkTabViewModel : ObservableObject, IDisposable
             _mode = Modes.First(m => m.Value == state.InRam.Mode);
         }
 
-        if (!keepAddress)
-        {
-            _addressText = state.InRam.Address.ToString();
-        }
-
-        if (!keepMask)
-        {
-            _subnetMaskText = state.InRam.SubnetMask.ToString();
-        }
-
-        if (!keepGateway)
-        {
-            _gatewayText = state.InRam.Gateway.ToString();
-        }
-
+        Address.Show(state.InRam.Address, keepAddress);
+        SubnetMask.Show(state.InRam.SubnetMask, keepMask);
+        Gateway.Show(state.InRam.Gateway, keepGateway);
         if (!keepPort)
         {
             _portText = state.InRam.Port.ToString(CultureInfo.InvariantCulture);
@@ -474,6 +456,13 @@ public sealed partial class NetworkTabViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>A box of an address was changed.</summary>
+    private void AddressChanged(string textProperty)
+    {
+        OnPropertyChanged(textProperty);
+        EditsChanged();
+    }
+
     private void EditsChanged()
     {
         OnPropertyChanged(nameof(ModeState));
@@ -505,12 +494,6 @@ public sealed partial class NetworkTabViewModel : ObservableObject, IDisposable
             LoadError = _loc[StringKeys.NetLoadFailed];
         }
     }
-
-    /// <summary>State of an address field: a dotted IPv4 address the device takes for this field.</summary>
-    private static EditState AddressStateOf(string text, Func<IPAddress?, bool> rule, IPAddress? device) =>
-        !ConnectionSettings.TryParseAddress(text.Trim(), out IPAddress address) || !rule(address) ? EditState.Invalid
-        : address.Equals(device) ? EditState.Same
-        : EditState.Edited;
 
     private static string Protocol(EthernetProtocol mode) => mode == EthernetProtocol.Tcp ? "TCP" : "UDP";
 }

@@ -29,10 +29,7 @@ public partial class ConfigurationWindow : Window
 
     private void OnCloseRequested(object? sender, EventArgs e) => Close();
 
-    /// <summary>Addresses: digits and dots. The view model checks the value.</summary>
-    private void OnAddressInput(object sender, TextCompositionEventArgs e) =>
-        e.Handled = !e.Text.All(c => char.IsAsciiDigit(c) || c == '.');
-
+    /// <summary>The boxes of an address and the port: digits. The view model checks the value.</summary>
     private void OnNumberInput(object sender, TextCompositionEventArgs e) => e.Handled = !e.Text.All(char.IsAsciiDigit);
 
     private void OnFieldFocus(object sender, KeyboardFocusChangedEventArgs e) => (sender as TextBox)?.SelectAll();

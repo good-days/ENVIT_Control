@@ -1,10 +1,10 @@
 # ENVIT Control — Implementation Plan
 
-작성일 2026-12-01 · 최종 개정 2026-12-02 (12차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
+작성일 2026-12-01 · 최종 개정 2026-12-02 (13차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
 
 개정 이력: [Implementation Plan Revision History](Implementation%20Plan%20Revision%20History.md)
 
-상태: Phase 1을 `develop`에 Merge했다(`v00.01.00`, 2026-12-02). Phase 2를 `develop`에 Merge했다(`v00.02.00`, 2026-12-02). Phase 3을 `develop`에 Merge했다(`v00.03.00`, 2026-12-02). Phase 4를 연속 진행(`CLAUDE.md` §5.6)으로 마지막 Version(`v00.03.04`)까지 구현하고 장비 검사를 했다(2026-12-02). `develop` Merge 전이다. 미결 항목과 확인이 필요한 항목은 §10.1에서 번호로 관리한다.
+상태: Phase 1을 `develop`에 Merge했다(`v00.01.00`, 2026-12-02). Phase 2를 `develop`에 Merge했다(`v00.02.00`, 2026-12-02). Phase 3을 `develop`에 Merge했다(`v00.03.00`, 2026-12-02). Phase 4를 연속 진행(`CLAUDE.md` §5.6)으로 마지막 Version(`v00.03.04`)까지 구현하고 장비 검사를 했다(2026-12-02). 개발자 QA에서 나온 변경(D37, D38)을 `v00.03.05`로 반영한다. `develop` Merge 전이다. 미결 항목과 확인이 필요한 항목은 §10.1에서 번호로 관리한다.
 
 ## 1. 목적과 범위
 
@@ -73,6 +73,8 @@ Protocol 값의 기준은 Firmware 저장소의 코드와 DLL이다. Firmware나
 | D34 | Configuration Window의 방식 | Main Window와 함께 조작한다(Dialog가 아니다). Main Window 위에 떠 있고 Main Window가 닫히면 함께 닫힌다. 하나만 연다 | 개발자 결정(2026-12-02, Phase 4 범위 검토). PSU Tab의 측정값을 보며 Main Window에서 조작하는 경우 |
 | D35 | 아직 구현하지 않은 Tab | Mode가 보여야 하는 Tab(D12)은 이름을 보이고, 구현 전에는 누를 수 없게 둔다. Phase가 진행되며 켠다 | 개발자 결정(2026-12-02, Phase 4 범위 검토). D23과 같은 방식 |
 | D36 | Network Tab의 Button | Apply(고친 값을 적용, 저장 안 함), Save(적용하고 Device에 저장), Read(Device에서 다시 읽기), Revert(고친 값 되돌리기), Close. Trigger Output Table(D33)과 같은 방식이다 | 개발자 결정(2026-12-02, Phase 4 범위 검토) |
+| D37 | Network Tab의 주소 입력 | IP address, Subnet mask, Gateway는 Connection Window의 IP와 같은 방식으로 `.`을 기준으로 4칸에 나눠 입력한다(§7.1) | 개발자 결정(2026-12-02, Phase 4 QA). 두 창의 입력 방식을 맞춘다 |
+| D38 | Network Tab의 상태 문구 | "지금 쓰는 설정"(`In use now: …`)과 Ethernet Cable 상태의 문구는 Admin Mode에서만 보인다(§6.1). 적용 전 설정의 안내는 두 Mode에 보인다 | 개발자 결정(2026-12-02, Phase 4 QA) |
 | D24 | 연결 설정 저장 | 마지막으로 연결한 설정(Link 종류, Serial Port 이름, UDP / TCP, IP, Port)을 `%LOCALAPPDATA%\ENVIT_Control\settings.json`에 저장해 다음 실행 때 채운다. Key와 Mode는 저장하지 않는다(§7.1) | 개발자 결정(2026-12-02). Device 검색이 없어 주소를 직접 입력한다(R5) |
 
 ## 4. Device와 DLL 요약
@@ -184,6 +186,7 @@ Main Window의 주기는 0.5 s다(2026-12-02 결정): `Ps.GetOutputState`(`0x9B`
 | Internal Trigger 주파수와 설정 | 가능 | 가능 |
 | Data Save | 가능 | 가능 |
 | Configuration: Network | 가능 | 가능 |
+| Network Tab의 상태 문구(지금 쓰는 설정, Ethernet Cable) | 숨김 | 표시(D38) |
 | Configuration: Calibration, Update, Factory, PSU, System | 숨김 | 가능 |
 | Message Log | 가능 | 가능 |
 | Protocol Log | 숨김 | 가능 |
@@ -279,7 +282,7 @@ DLL `.xml`은 UDP Mode와 다른 Port를 시간 초과의 경우로 적고 있�
 
 | Tab | Mode | 내용 | Command |
 |---|---|---|---|
-| Network | User, Admin | IP, Subnet Mask, Gateway, MAC(읽기 전용), Port, Mode(UDP / TCP). Apply, Save, Read, Revert, Close(D36) | `Eth.*` |
+| Network | User, Admin | IP, Subnet Mask, Gateway(각각 4칸, D37), MAC(읽기 전용), Port, Mode(UDP / TCP). Apply, Save, Read, Revert, Close(D36). Admin Mode에는 지금 쓰는 설정과 Ethernet Cable 상태의 문구가 더 있다(D38) | `Eth.*` |
 | Calibration | Admin | Channel별 Continuous Calibration Point 조회와 설정 | `Sys.GetContCal`, `SetContCal` |
 | Update | Admin | Firmware Image 선택, 검사, 전송, 진행 표시(§7.6) | `AdminDfu.*`, `EnvitAdminFirmwareImage` |
 | Factory | Admin | Board 정보, Channel 구성, Mode Mask, Fan Mask, Factory Data 상태, Build Type, FW Name, Admin Key 유무. 조회만(D14) | `AdminSys.Get*`, `HasAdminKey` |
@@ -480,8 +483,9 @@ Version은 `v00.00.01`에서 시작한다. Phase 하나가 `develop` Merge 하�
 | `v00.03.02` | 다시 연결: 적용 뒤 새 Link를 열고 응답을 기다린다. Admin Mode의 다시 Unlock, 연결 설정 파일 갱신 | — |
 | `v00.03.03` | Configuration Window 틀(Mode별 Tab)과 Network Tab 화면 | — |
 | `v00.03.04` | Apply / Save의 확인과 진행 표시, 다시 연결 실패 처리, Phase 4의 장비 검사 | Firmware `v00.09.15` |
+| `v00.03.05` | 변경: Network Tab의 주소 3개를 4칸 입력으로, 상태 문구는 Admin Mode만(D37, D38). `v00.03.04` Commit 뒤 개발자 QA에서 나온 것 | — |
 
-- 범위 검토의 결정: D34(Configuration Window를 Main Window와 함께 조작), D35(구현 전의 Tab은 비활성), D36(Network Tab의 Button).
+- 범위 검토의 결정: D34(Configuration Window를 Main Window와 함께 조작), D35(구현 전의 Tab은 비활성), D36(Network Tab의 Button). QA에서 더한 결정: D37(주소 4칸 입력), D38(상태 문구는 Admin Mode만).
 - 파일 형식: `settings.json`의 형식은 바뀌지 않는다. 새 설정으로 다시 연결되면 값만 갱신한다(D24).
 - 장비 검사는 마지막 Version에서 한 번에 한다. Network 설정을 바꾸는 검사(TCP 전환, IP 변경)는 RAM의 설정을 바꿨다가 되돌리며, 시작 전에 알리고 허락받은 항목만 한다. Save(Flash 기록)는 허락받은 경우에만 한다. Phase 1의 보류(TCP 연결, 두 번째 연결 거부)를 여기서 한다. 결과와 실측한 시간은 Test Case `Prompt/TC/Phase_v00.03/v00.03.04_Add_network_apply_and_save.md` §2, §3에 있다.
 - Device와 DLL 동작에서 오는 한계(규칙 A): 바뀐 설정을 적용하면 응답 뒤 Ethernet Link가 끊기고 최대 3.5 s 안에 새 설정이 된다. UDP는 끊김을 알리지 않는다(Program이 다시 연결한다, §7.3). 다시 연결하면 관리자 영역이 잠겨 메모리의 Key로 다시 Unlock한다(§6.2). Device는 Gateway와 Subnet의 관계, PC에서 닿는지를 검사하지 않는다(잘못 넣으면 Serial로 고쳐야 한다). Apply는 RAM에만 적용하고 Save는 User Data 전체를 저장한다. TCP는 연결을 하나만 받는다. MAC은 읽기 전용으로 둔다(`Eth.SetMac`은 쓰지 않는다).

@@ -437,29 +437,64 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.Equal("Network", Descendants<TextBlock>(items[0]).First().Text);
 
                 // The fields of the Network tab with the settings in the RAM of the device.
+                // Every address has four boxes, as in the Connection Window (Plan D37); the port has one.
                 List<TextBox> boxes = [.. Descendants<TextBox>(view.Tabs)];
-                Assert.Equal(["192.168.0.100", "255.255.255.0", "0.0.0.0", "2000"], boxes.Select(b => b.Text));
+                Assert.Equal(
+                    ["192", "168", "0", "100", "255", "255", "255", "0", "0", "0", "0", "0", "2000"],
+                    boxes.Select(b => b.Text));
+                Assert.All(boxes.Take(12), b => Assert.Equal(3, b.MaxLength));
+                for (int row = 0; row < 3; row++)
+                {
+                    List<TextBox> line = [.. boxes.Skip(row * 4).Take(4)];
+                    Assert.Single(line.Select(b => Math.Round(b.TranslatePoint(new Point(0, 0), view).Y)).Distinct());
+                    Assert.Equal(line.Select(b => Left(b, view)).Order(), line.Select(b => Left(b, view)));
+                    Assert.All(line, b => Assert.Equal(Left(boxes[line.IndexOf(b)], view), Left(b, view), 0.5));    // the rows line up
+                    Assert.All(line, b => Assert.True(b.ActualWidth >= 40, $"A box is {b.ActualWidth} wide."));
+                }
+
                 Assert.Equal("TCP", ((dynamic)Descendants<ComboBox>(view.Tabs).Single().SelectedItem).Label as string);
                 List<string> texts = [.. Descendants<TextBlock>(view.Tabs).Where(t => t.IsVisible).Select(t => t.Text)];
                 Assert.Contains("02-00-00-51-4D-01 (from the device ID)", texts);
-                Assert.Contains("In use now: UDP 192.168.0.100:1000, subnet mask 255.255.255.0, gateway none", texts);
                 Assert.Contains("These settings are not in use yet. The device uses them after Apply or Save.", texts);
-                Assert.Contains("Ethernet cable: connected", texts);
+
+                // What the device uses now and the state of the cable: Admin Mode only (Plan D38).
+                const string inUse = "In use now: UDP 192.168.0.100:1000, subnet mask 255.255.255.0, gateway none";
+                if (mode == AccessMode.Admin)
+                {
+                    Assert.Contains(inUse, texts);
+                    Assert.Contains("Ethernet cable: connected", texts);
+                }
+                else
+                {
+                    Assert.DoesNotContain(inUse, texts);
+                    Assert.DoesNotContain("Ethernet cable: connected", texts);
+                }
+
                 Assert.All(boxes, b => Assert.Equal(EditState.Same, b.Tag));
 
-                // Typing marks the field; a value the device would reject shows at once. Nothing is sent.
+                // Typing marks the box; an address the device would reject shows at once on its four boxes.
+                // Nothing is sent.
                 int calls = device.Calls.Count;
-                boxes[0].Text = "192.168.0.101";
-                boxes[1].Text = "255.0.255.0";
+                boxes[3].Text = "101";              // 192.168.0.101
+                boxes[5].Text = "0";                // 255.0.255.0
                 WpfHost.Settle();
-                Assert.Equal([EditState.Edited, EditState.Invalid, EditState.Same, EditState.Same], boxes.Select(b => b.Tag));
-                Assert.Same(view.FindResource("Brush.Edited"), boxes[0].Background);
-                Assert.Same(view.FindResource("Brush.Danger"), boxes[1].BorderBrush);
+                Assert.Equal(
+                    [
+                        EditState.Same, EditState.Same, EditState.Same, EditState.Edited,
+                        EditState.Invalid, EditState.Invalid, EditState.Invalid, EditState.Invalid,
+                        EditState.Same, EditState.Same, EditState.Same, EditState.Same,
+                        EditState.Same,
+                    ],
+                    boxes.Select(b => b.Tag));
+                Assert.Same(view.FindResource("Brush.Edited"), boxes[3].Background);
+                Assert.NotSame(view.FindResource("Brush.Edited"), boxes[2].Background);
+                Assert.All(boxes.Skip(4).Take(4), b => Assert.Same(view.FindResource("Brush.Danger"), b.BorderBrush));
                 List<Button> buttons = [.. Descendants<Button>(view.Tabs).Where(b => b.IsVisible)];
                 Assert.Equal(["Apply", "Save", "Read", "Revert", "Close"], buttons.Select(b => b.Content as string));     // Plan D36
                 Assert.Equal([false, false, true, true, true], buttons.Select(b => b.IsEnabled));       // a field is not valid
-                boxes[1].Text = "255.255.0.0";
+                boxes[6].Text = "0";                // 255.0.0.0
                 WpfHost.Settle();
+                Assert.Equal([EditState.Same, EditState.Edited, EditState.Edited, EditState.Same], boxes.Skip(4).Take(4).Select(b => b.Tag));
                 Assert.All(buttons, b => Assert.True(b.IsEnabled));
                 Assert.Equal(calls, device.Calls.Count);
 

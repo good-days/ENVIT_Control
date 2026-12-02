@@ -207,7 +207,8 @@ public sealed class NetworkTabViewModelTests : IDisposable
     [InlineData("224.0.0.1", EditState.Invalid)]
     [InlineData("192.168.0", EditState.Invalid)]
     [InlineData("192.168.0.256", EditState.Invalid)]
-    [InlineData("192.168.0.1.2", EditState.Invalid)]
+    [InlineData("192..0.100", EditState.Invalid)]           // a box left empty
+    [InlineData("192.168.0.1000", EditState.Invalid)]
     [InlineData("", EditState.Invalid)]
     [InlineData("device", EditState.Invalid)]
     public void Address_FollowsTheRuleOfTheDevice(string text, EditState expected)
@@ -267,6 +268,123 @@ public sealed class NetworkTabViewModelTests : IDisposable
         Assert.Equal(expected, vm.PortState);
     }
 
+    // ---- addresses in four boxes (Plan D37; Instruction v00.03.05) ----
+
+    private static string[] Parts(AddressFieldViewModel field) => [field.Part1, field.Part2, field.Part3, field.Part4];
+
+    private static EditState[] States(AddressFieldViewModel field) => [field.State1, field.State2, field.State3, field.State4];
+
+    [Fact]
+    public void Load_PutsEveryAddressIntoFourBoxes()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.NetworkInRam = device.NetworkInUse = Settings(address: "10.1.2.3", mask: "255.255.0.0", gateway: "10.1.0.1");
+
+        NetworkTabViewModel vm = Create(device, out _);
+
+        Assert.Equal(["10", "1", "2", "3"], Parts(vm.Address));
+        Assert.Equal(["255", "255", "0", "0"], Parts(vm.SubnetMask));
+        Assert.Equal(["10", "1", "0", "1"], Parts(vm.Gateway));
+        Assert.All(new[] { vm.Address, vm.SubnetMask, vm.Gateway }, f => Assert.All(States(f), s => Assert.Equal(EditState.Same, s)));
+    }
+
+    [Fact]
+    public void Box_ThatWasChanged_IsTheOnlyOneMarked()
+    {
+        var device = SimulatedDevice.Provisioned();
+        NetworkTabViewModel vm = Create(device, out _);
+        int calls = device.Calls.Count;
+        var raised = new List<string?>();
+        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        vm.Address.Part4 = "101";
+
+        Assert.Equal([EditState.Same, EditState.Same, EditState.Same, EditState.Edited], States(vm.Address));
+        Assert.Equal(("192.168.0.101", EditState.Edited), (vm.AddressText, vm.AddressState));
+        Assert.Contains(nameof(NetworkTabViewModel.AddressText), raised);
+        Assert.Contains(nameof(NetworkTabViewModel.AddressState), raised);
+        Assert.True(vm.HasEdits);
+        Assert.True(vm.ApplyCommand.CanExecute(null));
+        Assert.True(vm.TryRead(out NetworkSettings wanted));
+        Assert.Equal(Settings(address: "192.168.0.101"), wanted);
+        Assert.Equal(calls, device.Calls.Count);            // nothing is sent
+
+        vm.Address.Part4 = "100";                           // typed back: nothing waits
+
+        Assert.All(States(vm.Address), s => Assert.Equal(EditState.Same, s));
+        Assert.False(vm.HasEdits);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("256")]
+    [InlineData("1a")]
+    public void Box_ThatHoldsNoNumber_IsNotValidAndTheOthersStay(string text)
+    {
+        NetworkTabViewModel vm = Create(SimulatedDevice.Provisioned(), out _);
+
+        vm.Address.Part3 = text;
+
+        Assert.Equal([EditState.Same, EditState.Same, EditState.Invalid, EditState.Same], States(vm.Address));
+        Assert.Equal(EditState.Invalid, vm.AddressState);
+        Assert.False(vm.TryRead(out _));
+        Assert.False(vm.ApplyCommand.CanExecute(null));
+        Assert.False(vm.SaveCommand.CanExecute(null));
+        Assert.True(vm.RevertCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void Address_TheDeviceWouldNotTake_MarksAllFourBoxes()
+    {
+        NetworkTabViewModel vm = Create(SimulatedDevice.Provisioned(), out _);
+
+        vm.SubnetMask.Part2 = "0";                          // 255.0.255.0: ones after a zero
+
+        Assert.All(States(vm.SubnetMask), s => Assert.Equal(EditState.Invalid, s));
+        Assert.Equal(EditState.Invalid, vm.SubnetMaskState);
+        Assert.False(vm.SaveCommand.CanExecute(null));
+
+        vm.SubnetMask.Part3 = "0";                          // 255.0.0.0
+
+        Assert.Equal([EditState.Same, EditState.Edited, EditState.Edited, EditState.Same], States(vm.SubnetMask));
+        Assert.Equal(("255.0.0.0", EditState.Edited), (vm.SubnetMaskText, vm.SubnetMaskState));
+        Assert.True(vm.SaveCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void AddressText_FillsTheBoxes()
+    {
+        NetworkTabViewModel vm = Create(SimulatedDevice.Provisioned(), out _);
+
+        vm.GatewayText = " 192.168.0.1 ";
+
+        Assert.Equal(["192", "168", "0", "1"], Parts(vm.Gateway));
+        Assert.Equal("192.168.0.1", vm.GatewayText);
+        Assert.Equal(EditState.Edited, vm.GatewayState);
+
+        vm.GatewayText = "192.168";                         // the boxes without a number are empty
+
+        Assert.Equal(["192", "168", "", ""], Parts(vm.Gateway));
+        Assert.Equal([EditState.Edited, EditState.Edited, EditState.Invalid, EditState.Invalid], States(vm.Gateway));
+    }
+
+    // ---- what a mode shows (Plan D38) ----
+
+    [Theory]
+    [InlineData(AccessMode.User, false)]
+    [InlineData(AccessMode.Admin, true)]
+    public async Task StatusLines_AreForAdminModeOnly(AccessMode mode, bool expected)
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.NetworkInRam = Settings(port: 2000);         // set before, not applied
+        var vm = new NetworkTabViewModel(Connect(device, mode), action => action(), Log, _dialogs);
+        _cleanup.Add(vm);
+        await vm.LoadAsync().WaitAsync(Wait);
+
+        Assert.Equal(expected, vm.ShowsStatus);
+        Assert.True(vm.IsPending);                          // the note about settings that wait is for both modes
+    }
+
     // ---- Revert and Read ----
 
     [Fact]
@@ -282,6 +400,7 @@ public sealed class NetworkTabViewModelTests : IDisposable
         vm.RevertCommand.Execute(null);
 
         Assert.Equal(("192.168.0.100", "1000", "UDP"), (vm.AddressText, vm.PortText, vm.Mode.Label));
+        Assert.Equal(["192", "168", "0", "100"], Parts(vm.Address));
         Assert.False(vm.HasEdits);
         Assert.False(vm.RevertCommand.CanExecute(null));
         Assert.Equal(calls, device.Calls.Count);
