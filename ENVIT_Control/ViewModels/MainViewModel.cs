@@ -83,6 +83,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _session.ProtocolLog.Added += OnProtocolLogAdded;
         }
 
+        // The Continuous area exists for an application; in the bootloader there is nothing to control.
+        if (!IsBootloader && info is not null)
+        {
+            Continuous = new ContinuousViewModel(session, post, AddMessage);
+        }
+
         WriteConnectionMessages();
     }
 
@@ -129,6 +135,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public IReadOnlyList<ChannelSlot> TriggerOutputs { get; }
 
     public IReadOnlyList<ChannelSlot> LedChannels { get; }
+
+    /// <summary>Continuous area: brightness and on / off of the LED channels. Null in the bootloader state.</summary>
+    public ContinuousViewModel? Continuous { get; }
 
     public ObservableCollection<MessageLine> Messages { get; } = [];
 
@@ -187,6 +196,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
 
         _disposed = true;
+        Continuous?.Dispose();
         _loc.PropertyChanged -= OnLanguageChanged;
         _session.OperationModeChanged -= OnOperationModeChanged;
         _session.LinkLost -= OnLinkLost;

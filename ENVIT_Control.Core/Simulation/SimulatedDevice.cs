@@ -22,6 +22,7 @@ public sealed class SimulatedDevice : IControlDevice
     public const byte CommandSave = 0xFF;
 
     private readonly int[] _brightness = new int[32];
+    private readonly List<(int Channel, int Value)> _brightnessRequests = [];
 
     private readonly System.Threading.Lock _lock = new();
     private readonly List<string> _calls = [];
@@ -233,8 +234,25 @@ public sealed class SimulatedDevice : IControlDevice
         return Leave(CommandBrightness, Brightness);
     }
 
+    /// <summary>Brightness requests the device received, as (channel, value); channel -1 = every channel.</summary>
+    public IReadOnlyList<(int Channel, int Value)> BrightnessRequests
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _brightnessRequests];
+            }
+        }
+    }
+
     public int SetBrightness(int channel, int value)
     {
+        lock (_lock)
+        {
+            _brightnessRequests.Add((channel, value));
+        }
+
         Enter(nameof(SetBrightness), CommandBrightness);
         RejectInBootloader(CommandBrightness);
 
@@ -252,6 +270,11 @@ public sealed class SimulatedDevice : IControlDevice
 
     public IReadOnlyList<int> SetBrightnessAll(int value)
     {
+        lock (_lock)
+        {
+            _brightnessRequests.Add((-1, value));
+        }
+
         Enter(nameof(SetBrightnessAll), CommandBrightness);
         RejectInBootloader(CommandBrightness);
         if (value < 0 || value > Info.BrightnessMax)

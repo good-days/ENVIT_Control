@@ -77,4 +77,22 @@ A device in recovery mode accepts the master key only.</value></data>
   <data name="Msg_Protocol" xml:space="preserve"><value>Protocol DLL {0}.</value></data>
   <data name="Msg_ModeChanged" xml:space="preserve"><value>Operation mode: {0}.</value></data>
   <data name="Msg_LinkLost" xml:space="preserve"><value>The connection to the device was lost.</value></data>
+  <!-- Continuous area (v00.01.02) -->
+  <data name="Main_All" xml:space="preserve"><value>All</value></data>
+  <data name="Main_AllOn" xml:space="preserve"><value>All On</value></data>
+  <data name="Main_AllOff" xml:space="preserve"><value>All Off</value></data>
+  <data name="Main_OutputOn" xml:space="preserve"><value>On</value></data>
+  <data name="Main_OutputLampToolTip" xml:space="preserve"><value>Lit while the output is on</value></data>
+  <data name="Msg_BrightnessInvalid" xml:space="preserve"><value>{0}: enter a brightness of 0 to {1}.</value></data>
+  <data name="Msg_BrightnessRejected" xml:space="preserve"><value>{0}: the brightness was not accepted ({1}).</value></data>
+  <data name="Msg_OutputOnRejected" xml:space="preserve"><value>{0}: the output could not be switched on ({1}).</value></data>
+  <data name="Msg_OutputOffRejected" xml:space="preserve"><value>{0}: the output could not be switched off ({1}).</value></data>
+  <data name="Msg_AllOnPartly" xml:space="preserve"><value>All On: not switched on: {0}.</value></data>
+  <data name="Msg_AllOffPartly" xml:space="preserve"><value>All Off: not switched off: {0}.</value></data>
+  <data name="Reason_Range" xml:space="preserve"><value>value or channel out of range</value></data>
+  <data name="Reason_State" xml:space="preserve"><value>not possible in the present state of the device</value></data>
+  <data name="Reason_Unsupported" xml:space="preserve"><value>not supported by the device</value></data>
+  <data name="Reason_Rejected" xml:space="preserve"><value>rejected by the device, code {0}</value></data>
+  <data name="Reason_NoAnswer" xml:space="preserve"><value>no answer from the device</value></data>
+  <data name="Reason_BadAnswer" xml:space="preserve"><value>the answer of the device could not be used</value></data>
 </root>

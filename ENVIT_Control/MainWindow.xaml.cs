@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using ENVIT_Control.ViewModels;
 
 namespace ENVIT_Control;
@@ -47,6 +48,22 @@ public partial class MainWindow : Window
         else
         {
             Height = Math.Max(MinHeight, Height - change);
+        }
+    }
+
+    // ---- number boxes of the areas: digits only, sent with Enter or when the box is left ----
+
+    private void OnNumberInput(object sender, TextCompositionEventArgs e) => e.Handled = !e.Text.All(char.IsAsciiDigit);
+
+    private void OnNumberFocus(object sender, KeyboardFocusChangedEventArgs e) => (sender as TextBox)?.SelectAll();
+
+    private void OnNumberKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && sender is TextBox box)
+        {
+            box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+            box.SelectAll();
+            e.Handled = true;
         }
     }
 

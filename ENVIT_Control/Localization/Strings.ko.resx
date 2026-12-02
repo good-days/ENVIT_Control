@@ -77,4 +77,22 @@ Recovery 상태의 Device는 Master Key만 받습니다.</value></data>
   <data name="Msg_Protocol" xml:space="preserve"><value>Protocol DLL {0}.</value></data>
   <data name="Msg_ModeChanged" xml:space="preserve"><value>동작 Mode: {0}.</value></data>
   <data name="Msg_LinkLost" xml:space="preserve"><value>Device와의 연결이 끊겼습니다.</value></data>
+  <!-- Continuous area (v00.01.02) -->
+  <data name="Main_All" xml:space="preserve"><value>All</value></data>
+  <data name="Main_AllOn" xml:space="preserve"><value>전체 On</value></data>
+  <data name="Main_AllOff" xml:space="preserve"><value>전체 Off</value></data>
+  <data name="Main_OutputOn" xml:space="preserve"><value>On</value></data>
+  <data name="Main_OutputLampToolTip" xml:space="preserve"><value>출력이 켜져 있으면 켜짐</value></data>
+  <data name="Msg_BrightnessInvalid" xml:space="preserve"><value>{0}: 밝기는 0 ~ {1}로 입력하십시오.</value></data>
+  <data name="Msg_BrightnessRejected" xml:space="preserve"><value>{0}: 밝기가 받아들여지지 않았습니다({1}).</value></data>
+  <data name="Msg_OutputOnRejected" xml:space="preserve"><value>{0}: 출력을 켤 수 없습니다({1}).</value></data>
+  <data name="Msg_OutputOffRejected" xml:space="preserve"><value>{0}: 출력을 끌 수 없습니다({1}).</value></data>
+  <data name="Msg_AllOnPartly" xml:space="preserve"><value>전체 On: 켜지 못한 Channel: {0}.</value></data>
+  <data name="Msg_AllOffPartly" xml:space="preserve"><value>전체 Off: 끄지 못한 Channel: {0}.</value></data>
+  <data name="Reason_Range" xml:space="preserve"><value>값 또는 Channel이 범위를 벗어남</value></data>
+  <data name="Reason_State" xml:space="preserve"><value>Device의 현재 상태에서는 할 수 없음</value></data>
+  <data name="Reason_Unsupported" xml:space="preserve"><value>Device가 지원하지 않음</value></data>
+  <data name="Reason_Rejected" xml:space="preserve"><value>Device가 거부함, Code {0}</value></data>
+  <data name="Reason_NoAnswer" xml:space="preserve"><value>Device의 응답 없음</value></data>
+  <data name="Reason_BadAnswer" xml:space="preserve"><value>Device의 응답을 쓸 수 없음</value></data>
 </root>

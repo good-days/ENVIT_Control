@@ -200,6 +200,11 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.False(view.StrobeArea.IsEnabled);
                 Assert.False(view.SequentialArea.IsEnabled);
 
+                // Continuous: a row for all channels and one row per LED channel (Plan D9, D27).
+                Assert.Equal(4, view.ContinuousChannels.Items.Count);
+                Assert.NotNull(view.ContinuousAll.Content);
+                Assert.True(view.ContinuousAll.ActualHeight > 40);
+
                 // The dimmed areas keep their place.
                 Assert.True(view.TriggerInputArea.ActualWidth > 100);
                 Assert.Equal(view.TriggerInputArea.ActualWidth, view.TriggerOutputArea.ActualWidth, 1.0);
@@ -295,6 +300,56 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.Equal("LED Control (Continuous)", ((MainWindow)window).LedHeaderText.Text);
             },
             "MainWindow_Admin_Korean");
+    }
+
+    [Fact]
+    public void MainWindow_Continuous_ShowsTheStateOfTheChannels()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.Preset(0, 800);
+        device.Preset(1, 250);
+        device.OutputsRequested = 0b0011;
+        device.SwitchesOffDarkChannels = true;
+        MainViewModel viewModel = Session(device, AccessMode.User);
+
+        _host.Show(
+            () => new MainWindow(viewModel),
+            window =>
+            {
+                var view = (MainWindow)window;
+                var rows = Enumerable.Range(0, view.ContinuousChannels.Items.Count)
+                    .Select(i => (FrameworkElement)view.ContinuousChannels.ItemContainerGenerator.ContainerFromIndex(i))
+                    .ToList();
+                Assert.Equal(4, rows.Count);
+
+                Slider slider = Descendants<Slider>(rows[0]).Single();
+                Assert.Equal(800, slider.Value);
+                Assert.Equal(1023, slider.Maximum);
+                Assert.Equal("800", Descendants<TextBox>(rows[0]).Single().Text);
+
+                // Moving the slider on the screen reaches the view model.
+                slider.Value = 400;
+                Assert.Equal(400, viewModel.Continuous!.Channels[0].Brightness);
+            },
+            "MainWindow_Continuous");
+    }
+
+    private static IEnumerable<T> Descendants<T>(DependencyObject root)
+        where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match)
+            {
+                yield return match;
+            }
+
+            foreach (T deeper in Descendants<T>(child))
+            {
+                yield return deeper;
+            }
+        }
     }
 
     [Fact]

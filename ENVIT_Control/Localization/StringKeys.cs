@@ -62,6 +62,23 @@ public static class StringKeys
     public const string MsgModeChanged = "Msg_ModeChanged";
     public const string MsgLinkLost = "Msg_LinkLost";
 
+    // Continuous area (v00.01.02).
+    public const string MainAll = "Main_All";
+    public const string MsgBrightnessInvalid = "Msg_BrightnessInvalid";
+    public const string MsgBrightnessRejected = "Msg_BrightnessRejected";
+    public const string MsgOutputOnRejected = "Msg_OutputOnRejected";
+    public const string MsgOutputOffRejected = "Msg_OutputOffRejected";
+    public const string MsgAllOnPartly = "Msg_AllOnPartly";
+    public const string MsgAllOffPartly = "Msg_AllOffPartly";
+
+    // Why a request did not work.
+    public const string ReasonRange = "Reason_Range";
+    public const string ReasonState = "Reason_State";
+    public const string ReasonUnsupported = "Reason_Unsupported";
+    public const string ReasonRejected = "Reason_Rejected";
+    public const string ReasonNoAnswer = "Reason_NoAnswer";
+    public const string ReasonBadAnswer = "Reason_BadAnswer";
+
     /// <summary>Keys bound in XAML with {l:Tr ...}.</summary>
     public static IReadOnlyList<string> XamlOnly { get; } =
     [
@@ -71,5 +88,6 @@ public static class StringKeys
         "Main_Trigger", "Main_InternalTrigger", "Main_TriggerInput", "Main_TriggerOutput",
         "Main_Continuous", "Main_Strobe", "Main_Sequential",
         "Main_Log", "Main_LogToggleToolTip", "Main_MessageLog", "Main_ProtocolLog",
+        "Main_All", "Main_AllOn", "Main_AllOff", "Main_OutputOn", "Main_OutputLampToolTip",
     ];
 }
