@@ -103,7 +103,7 @@ public class DeviceSessionTests
         Assert.Equal(AccessMode.Admin, session.Mode);
         Assert.Equal(FirmwareNames.Application, session.FirmwareName);
         Assert.True(session.Features.ProtocolLog);
-        Assert.Equal(16, session.ProtocolLog.Count);    // eight requests, each sent and received
+        Assert.Equal(22, session.ProtocolLog.Count);    // eleven requests, each sent and received
         Assert.Equal("TX", session.ProtocolLog.Snapshot()[0].Direction);
         Assert.Equal("F0", session.ProtocolLog.Snapshot()[0].HexText);
     }

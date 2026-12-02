@@ -90,7 +90,7 @@ public sealed class MainViewModelTests : IDisposable
         Assert.True(vm.Features.InternalTrigger);
         Assert.True(vm.Features.ProtocolLog);
         Assert.True(vm.Features.LanguageSwitch);
-        Assert.Equal(16, vm.ProtocolLines.Count);       // the eight requests of the connection
+        Assert.Equal(22, vm.ProtocolLines.Count);       // the eleven requests of the connection
         Assert.Equal(("TX", "F0"), (vm.ProtocolLines[0].Direction, vm.ProtocolLines[0].Hex));
         Assert.Matches(@"^\d{2}:\d{2}:\d{2}\.\d{3}$", vm.ProtocolLines[0].Time);
     }

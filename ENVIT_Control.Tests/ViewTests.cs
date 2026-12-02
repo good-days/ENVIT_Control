@@ -241,7 +241,7 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.Equal(Visibility.Visible, view.LogTabs.Visibility);
                 Assert.Equal(before + view.LogTabs.Height, view.Height, 0.5);
                 Assert.Equal(4, view.MessageList.Items.Count);
-                Assert.Equal(16, view.ProtocolList.Items.Count);
+                Assert.Equal(22, view.ProtocolList.Items.Count);
 
                 view.LogTabs.SelectedIndex = 1;
             },

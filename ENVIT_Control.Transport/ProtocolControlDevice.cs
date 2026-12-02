@@ -117,7 +117,104 @@ public sealed class ProtocolControlDevice : IControlDevice
 
     public void SaveUserData() => Call(() => _device.Sys.SaveUserData());
 
+    public TriggerOutputSettings GetTriggerOutput(int output)
+    {
+        EnvitTrigOutSelect to = ToSelect(output);
+        return ToSettings(Call(() => _device.TrigOut.GetAll(to)));
+    }
+
+    public TriggerOutputSettings SetTriggerOutput(TriggerOutputSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        EnvitTrigOutSelect to = ToSelect(settings.Output);
+        byte source = ToByte(settings.Source);
+        var retrig = (EnvitTrigOutRetrigMode)(int)settings.Retrigger;
+        ushort delay = ToWord(settings.Delay);
+        ushort pulse = ToWord(settings.Pulse);
+        ushort burst = ToWord(settings.Burst);
+        return ToSettings(Single(to, Call(() => _device.TrigOut.SetAll(to, settings.On, source, retrig, delay, pulse, burst))));
+    }
+
+    public bool SetTriggerOutputOn(int output, bool on)
+    {
+        EnvitTrigOutSelect to = ToSelect(output);
+        return Single(to, Call(() => _device.TrigOut.SetOnOff(to, on))).On;
+    }
+
+    public TriggerOutputCounters GetTriggerCounters(int output)
+    {
+        EnvitTrigOutSelect to = ToSelect(output);
+        return ToCounters(Call(() => _device.TrigOut.GetCounters(to)));
+    }
+
+    public TriggerOutputCounters ClearTriggerCounters(int output)
+    {
+        EnvitTrigOutSelect to = ToSelect(output);
+        return ToCounters(Single(to, Call(() => _device.TrigOut.ClearCounters(to))));
+    }
+
+    public InternalTriggerFrequency GetInternalTriggerFrequency() => ToFrequency(Call(() => _device.IntTrig.GetFreq()));
+
+    public InternalTriggerFrequency SetInternalTriggerFrequency(int hz)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(hz);
+        return ToFrequency(Call(() => _device.IntTrig.SetFreq((uint)hz)));
+    }
+
     public string GetFirmwareName() => ToText(Call(() => _device.AdminSys.GetFwName()));
+
+    /// <summary>The contract counts the Trigger Outputs from 0; the protocol names them To1 and To2.</summary>
+    private static EnvitTrigOutSelect ToSelect(int output) => output switch
+    {
+        0 => EnvitTrigOutSelect.To1,
+        1 => EnvitTrigOutSelect.To2,
+        _ => throw new ArgumentOutOfRangeException(nameof(output), output, "A device has Trigger Output 0 and 1."),
+    };
+
+    private static int ToOutput(EnvitTrigOutSelect to) => to == EnvitTrigOutSelect.To2 ? 1 : 0;
+
+    /// <summary>A set of one Trigger Output answers one entry.</summary>
+    private static T Single<T>(EnvitTrigOutSelect to, IReadOnlyList<T> entries) =>
+        entries.Count == 1
+            ? entries[0]
+            : throw new DeviceException(DeviceFailure.Response, 0, $"The device answered {entries.Count} entries for {to}.");
+
+    private static TriggerOutputSettings ToSettings(EnvitTrigOutAll all) => new(
+        Output: ToOutput(all.To),
+        On: all.On,
+        Source: all.Source,
+        Retrigger: (RetriggerMode)(int)all.Retrig,
+        Delay: all.Delay,
+        Pulse: all.Pulse,
+        Burst: all.Burst);
+
+    private static TriggerOutputCounters ToCounters(EnvitTrigOutCounters c) => new(
+        Output: ToOutput(c.To),
+        Fire: c.Fire,
+        Drop: c.Drop,
+        Restart: c.Rst,
+        Done: c.Done,
+        Late: c.Late,
+        Abort: c.Abort,
+        Busy: c.Busy);
+
+    private static InternalTriggerFrequency ToFrequency(EnvitIntTrigFreq f) => new((int)f.Hz, f.ActualMhz);
+
+    /// <summary>The wire carries 8 bits; the device checks the value.</summary>
+    private static byte ToByte(int value)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(value);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, byte.MaxValue);
+        return (byte)value;
+    }
+
+    /// <summary>The wire carries 16 bits; the device checks the value.</summary>
+    private static ushort ToWord(int value)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(value);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, ushort.MaxValue);
+        return (ushort)value;
+    }
 
     /// <summary>The protocol has channels 0 to 31; the device checks whether the channel exists.</summary>
     private static byte ToChannel(int channel)

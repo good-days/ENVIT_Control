@@ -98,6 +98,25 @@ internal sealed class VirtualDevice : IEnvitTransport, IDisposable
     /// <summary>The save fails with this flash status (NAK 0x06 + status).</summary>
     public byte? SaveFault { get; set; }
 
+    // Trigger Outputs (0xA3, 0xA4, 0xA9) and the internal trigger source (0xA8), firmware defaults.
+
+    /// <summary>Settings of TO1 and TO2 as (on, source, retrig, delay, pulse, burst).</summary>
+    public (byte On, byte Source, byte Retrig, ushort Delay, ushort Pulse, ushort Burst)[] TriggerSettings { get; } =
+    [
+        (0, 0, 1, 10, 10, 1), (0, 0, 1, 10, 10, 1),
+    ];
+
+    /// <summary>Counters of TO1 and TO2 as (fire, drop, rst, done, late, busy, abort).</summary>
+    public (uint Fire, uint Drop, uint Rst, uint Done, uint Late, byte Busy, uint Abort)[] TriggerCounters { get; } = new (uint, uint, uint, uint, uint, byte, uint)[2];
+
+    public uint InternalTriggerHz { get; set; } = 1;
+
+    /// <summary>What the timer makes, in mHz. Null: the frequency set.</summary>
+    public uint? InternalTriggerActualMhz { get; set; }
+
+    /// <summary>True: a set or clear of one TO answers the packets of both, which no device does.</summary>
+    public bool AnswersBothTriggerOutputs { get; set; }
+
     /// <summary>The next request gets no response.</summary>
     public bool DropNextResponse { get; set; }
 
@@ -321,6 +340,18 @@ internal sealed class VirtualDevice : IEnvitTransport, IDisposable
 
                 return read ? Ok(PsState()) : No(0x02);
 
+            case 0xA3:
+                return IsBootloader ? No(0x01) : TriggerAll(read, p);
+
+            case 0xA4:
+                return IsBootloader ? No(0x01) : TriggerOnOff(read, p);
+
+            case 0xA8:
+                return IsBootloader ? No(0x01) : InternalTrigger(read, p);
+
+            case 0xA9:
+                return IsBootloader ? No(0x01) : TriggerCount(read, p);
+
             case 0xFF:
                 if (IsBootloader)
                 {
@@ -433,6 +464,155 @@ internal sealed class VirtualDevice : IEnvitTransport, IDisposable
 
         OnRequested = p[1] == 1 ? OnRequested | bit : OnRequested & ~bit;
         return Ok(OnOff(p[0]));
+    }
+
+    // ---- Trigger Outputs. [to]: 1 = TO1, 2 = TO2, 3 = both (set and clear only). A set answers one packet per
+    //      selected TO, TO1 first. ----
+
+    /// <summary>The TO indexes a selection names, or null when the byte is no selection.</summary>
+    private static int[]? Selected(byte to, bool read) => to switch
+    {
+        1 => [0],
+        2 => [1],
+        3 when !read => [0, 1],
+        _ => null,
+    };
+
+    private byte[] Each(int[] selected, Func<int, byte[]> packet)
+    {
+        int[] answered = AnswersBothTriggerOutputs ? [0, 1] : selected;
+        return [.. answered.SelectMany(packet)];
+    }
+
+    /// <summary>0xA3: [to][on][source][retrig][delay u16][pulse u16][burst u16], 10 bytes.</summary>
+    private (bool, byte[]) TriggerAll(bool read, byte[] p)
+    {
+        if (p.Length != (read ? 1 : 10))
+        {
+            return No(0x03);
+        }
+
+        if (Selected(p[0], read) is not { } selected)
+        {
+            return No(0x04);
+        }
+
+        if (!read)
+        {
+            ushort delay = BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(4));
+            ushort pulse = BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(6));
+            ushort burst = BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(8));
+            if (p[1] > 1 || p[2] > 32 || p[3] > 1 || pulse == 0 || burst == 0)
+            {
+                return No(0x04);
+            }
+
+            if (p[2] != 0 && p[2] > TriggerInputs)
+            {
+                return No(0x08);
+            }
+
+            foreach (int k in selected)
+            {
+                TriggerSettings[k] = (p[1], p[2], p[3], delay, pulse, burst);
+            }
+        }
+
+        return Ok(Each(selected, k =>
+        {
+            var packet = new byte[10];
+            packet[0] = (byte)(k + 1);
+            packet[1] = TriggerSettings[k].On;
+            packet[2] = TriggerSettings[k].Source;
+            packet[3] = TriggerSettings[k].Retrig;
+            BinaryPrimitives.WriteUInt16LittleEndian(packet.AsSpan(4), TriggerSettings[k].Delay);
+            BinaryPrimitives.WriteUInt16LittleEndian(packet.AsSpan(6), TriggerSettings[k].Pulse);
+            BinaryPrimitives.WriteUInt16LittleEndian(packet.AsSpan(8), TriggerSettings[k].Burst);
+            return packet;
+        }));
+    }
+
+    /// <summary>0xA4: [to][on].</summary>
+    private (bool, byte[]) TriggerOnOff(bool read, byte[] p)
+    {
+        if (p.Length != (read ? 1 : 2))
+        {
+            return No(0x03);
+        }
+
+        if (Selected(p[0], read) is not { } selected || (!read && p[1] > 1))
+        {
+            return No(0x04);
+        }
+
+        if (!read)
+        {
+            foreach (int k in selected)
+            {
+                TriggerSettings[k].On = p[1];
+            }
+        }
+
+        return Ok(Each(selected, k => [(byte)(k + 1), TriggerSettings[k].On]));
+    }
+
+    /// <summary>0xA9: ENQ [to] = the counters; SOH [to] = clear, answered with the counters read after it.
+    /// Packet: [to][fire][drop][rst][done][late] u32 each, [busy], [abort u32]: 26 bytes.</summary>
+    private (bool, byte[]) TriggerCount(bool read, byte[] p)
+    {
+        if (p.Length != 1)
+        {
+            return No(0x03);
+        }
+
+        if (Selected(p[0], read) is not { } selected)
+        {
+            return No(0x04);
+        }
+
+        if (!read)
+        {
+            foreach (int k in selected)
+            {
+                TriggerCounters[k] = (0, 0, 0, 0, 0, TriggerCounters[k].Busy, 0);
+            }
+        }
+
+        return Ok(Each(selected, k =>
+        {
+            var packet = new byte[26];
+            packet[0] = (byte)(k + 1);
+            BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(1), TriggerCounters[k].Fire);
+            BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(5), TriggerCounters[k].Drop);
+            BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(9), TriggerCounters[k].Rst);
+            BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(13), TriggerCounters[k].Done);
+            BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(17), TriggerCounters[k].Late);
+            packet[21] = TriggerCounters[k].Busy;
+            BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(22), TriggerCounters[k].Abort);
+            return packet;
+        }));
+    }
+
+    /// <summary>0xA8: ENQ without payload, SOH [hz u32]; answer [hz u32][actual mHz u32].</summary>
+    private (bool, byte[]) InternalTrigger(bool read, byte[] p)
+    {
+        if (p.Length != (read ? 0 : 4))
+        {
+            return No(0x03);
+        }
+
+        if (!read)
+        {
+            uint hz = BinaryPrimitives.ReadUInt32LittleEndian(p);
+            if (hz is 0 or > 100_000)
+            {
+                return No(0x04);
+            }
+
+            InternalTriggerHz = hz;
+        }
+
+        return Ok(Masks(InternalTriggerHz, InternalTriggerActualMhz ?? InternalTriggerHz * 1000));
     }
 
     private byte[] BrightOne(byte ch)

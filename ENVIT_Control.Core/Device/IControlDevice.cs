@@ -89,6 +89,36 @@ public interface IControlDevice : IDisposable
     /// 4 s. Rejected as Fail when the save failed.</summary>
     void SaveUserData();
 
+    // ---- user area: Trigger Outputs and the internal trigger source (Instruction v00.02.01). The bootloader knows
+    //      none of them. They do not depend on the operation mode or the PSU state. A set is kept in RAM until the
+    //      user data is saved. ----
+
+    /// <summary>All settings of a Trigger Output (0xA3). <paramref name="output"/>: 0 or 1.</summary>
+    TriggerOutputSettings GetTriggerOutput(int output);
+
+    /// <summary>Sets all settings of a Trigger Output and returns the ones the device uses afterwards (0xA3).
+    /// Every accepted set reprograms the output, also when it changes nothing: a running burst is stopped. Rejected
+    /// as Range for a pulse or burst of 0, and as Unsupported for a trigger input the device does not have.</summary>
+    TriggerOutputSettings SetTriggerOutput(TriggerOutputSettings settings);
+
+    /// <summary>Enables or disables a Trigger Output, the other settings stay (0xA4). Returns the state the device
+    /// answered. Reprograms the output like every set.</summary>
+    bool SetTriggerOutputOn(int output, bool on);
+
+    /// <summary>Counters of a Trigger Output (0xA9).</summary>
+    TriggerOutputCounters GetTriggerCounters(int output);
+
+    /// <summary>Sets the counters of a Trigger Output to 0 and returns the counters read after it (0xA9). A running
+    /// burst goes on.</summary>
+    TriggerOutputCounters ClearTriggerCounters(int output);
+
+    /// <summary>Frequency of the internal trigger source (0xA8).</summary>
+    InternalTriggerFrequency GetInternalTriggerFrequency();
+
+    /// <summary>Sets the frequency of the internal trigger source, 1 to 100000 Hz (0xA8). Rejected as Range
+    /// otherwise.</summary>
+    InternalTriggerFrequency SetInternalTriggerFrequency(int hz);
+
     // ---- administrator area: rejected as UnknownCommand while locked ----
 
     /// <summary>Name of the running firmware (0x71): <see cref="FirmwareNames"/>.</summary>
