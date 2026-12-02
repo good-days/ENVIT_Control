@@ -1,10 +1,10 @@
 # ENVIT Control — Implementation Plan
 
-작성일 2026-12-01 · 최종 개정 2026-12-02 (6차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
+작성일 2026-12-01 · 최종 개정 2026-12-02 (7차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
 
 개정 이력: [Implementation Plan Revision History](Implementation%20Plan%20Revision%20History.md)
 
-상태: Phase 1을 `develop`에 Merge했다(`v00.01.00`, 2026-12-02). Phase 2를 연속 진행(`CLAUDE.md` §5.6)으로 시작했다. 미결 항목과 확인이 필요한 항목은 §10.1에서 번호로 관리한다.
+상태: Phase 1을 `develop`에 Merge했다(`v00.01.00`, 2026-12-02). Phase 2를 연속 진행(`CLAUDE.md` §5.6)으로 `v00.01.04`까지 Commit했고, 개발자 QA에서 나온 수정을 `v00.01.05`부터 다음 patch로 고친다. 미결 항목과 확인이 필요한 항목은 §10.1에서 번호로 관리한다.
 
 ## 1. 목적과 범위
 
@@ -65,6 +65,7 @@ Protocol 값의 기준은 Firmware 저장소의 코드와 DLL이다. Firmware나
 | D26 | 밝기 입력 | Slider와 숫자 칸(0 ~ `BrtMax`). Slider는 끄는 동안 계속 보내되, 앞 요청이 끝나기 전에 생긴 값은 마지막 것만 보낸다. 숫자 칸은 Enter나 칸을 나갈 때 보낸다 | 개발자 결정(2026-12-02) |
 | D27 | 전체 조작 | Continuous 영역의 Channel 줄 위에 All 줄을 둔다: 전체 밝기(`Led.SetContBrightAll`, 모두 되거나 모두 안 됨), 전체 On, 전체 Off(Channel마다 차례로) | 개발자 결정(2026-12-02). UI 초안에 없는 기능 |
 | D28 | Data Save | 확인 창에서 저장되는 내용을 알린 뒤 저장한다. 진행 표시를 보이고 결과를 Message Log에 적는다 | 개발자 결정(2026-12-02) |
+| D29 | Log의 Scroll | Program은 사용자가 둔 Log의 Scroll 위치를 옮기지 않는다. 줄이 계속 들어와도, 가장 오래된 줄이 지워져도 보던 줄이 그 자리에 있다. 마지막 줄이 보이게 둔 동안에만 새 줄을 따라간다. Message Log와 Protocol Log에 같이 적용한다 | 개발자 요청(2026-12-02, Phase 2 QA). 마지막 줄에서 따라가는 것은 1차 제안이다([Instruction v00.01.05](../Instruction/Phase_v00.01/v00.01.05_Fix_log_scroll_position.md) §2) |
 | D24 | 연결 설정 저장 | 마지막으로 연결한 설정(Link 종류, Serial Port 이름, UDP / TCP, IP, Port)을 `%LOCALAPPDATA%\ENVIT_Control\settings.json`에 저장해 다음 실행 때 채운다. Key와 Mode는 저장하지 않는다(§7.1) | 개발자 결정(2026-12-02). Device 검색이 없어 주소를 직접 입력한다(R5) |
 
 ## 4. Device와 DLL 요약
@@ -255,7 +256,7 @@ DLL `.xml`은 UDP Mode와 다른 Port를 시간 초과의 경우로 적고 있�
 | Continuous | LED Channel 수만큼: 밝기(0 ~ `BrtMax`), On / Off, PSU 이상 표시 | `Led.*ContBright`, `Led.*ContOnOff` | 동작 |
 | Strobe | 지원 Mode일 때 활성 | Firmware Phase 10 | 비활성 |
 | Sequential | 지원 Mode일 때 활성 | Firmware Phase 10 | 비활성 |
-| Log | Message Log, Protocol Log(Admin Mode만). 접고 펼 수 있다 | `EnvitDevice.Trace` | 동작 |
+| Log | Message Log, Protocol Log(Admin Mode만). 접고 펼 수 있다. Scroll 위치는 D29 | `EnvitDevice.Trace` | 동작 |
 
 - Column 비율은 UI 초안을 따른다: Trigger Input 1 : Trigger Output 1, Continuous 2 : Strobe 4 : Sequential 4.
 - 영역의 활성 여부는 `GetDevInfo`의 Trigger Input 수, Trigger Output 수, Motor 수, Mode Mask로 정한다. 지원하지 않는 영역은 자리를 두고 흐리게 보인다(D23).
@@ -436,6 +437,7 @@ Version은 `v00.00.01`에서 시작한다. Phase 하나가 `develop` Merge 하�
 | `v00.01.02` | Continuous 영역: Channel별 밝기와 On / Off, All 줄, 거부 처리 | DLL `0.10.1` |
 | `v00.01.03` | Data Save | DLL `0.10.1` |
 | `v00.01.04` | PSU 이상 표시, DLL 교체, Phase 2의 장비 검사 | 새 DLL, Firmware `v00.09.15` |
+| `v00.01.05` | 수정: Log의 Scroll 위치(D29). `v00.01.04` Commit 뒤 개발자 QA에서 나온 것 | — |
 
 - `v00.01.03`까지 진행하고 멈춘다. `v00.01.04`는 새 DLL이 `DLL\`에 들어온 뒤 시작한다(개발자 결정 2026-12-02).
 - 범위 검토의 결정: D25(On / Off 표시), D26(밝기 입력), D27(전체 조작), D28(Data Save), Main Window의 Polling 주기(§5.3).

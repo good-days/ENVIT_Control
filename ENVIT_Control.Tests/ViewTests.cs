@@ -1,10 +1,12 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ENVIT_Control.Core.Connection;
 using ENVIT_Control.Core.Link;
+using ENVIT_Control.Core.Logging;
 using ENVIT_Control.Core.Session;
 using ENVIT_Control.Core.Simulation;
 using ENVIT_Control.Localization;
@@ -386,6 +388,276 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.True(view.ContinuousArea.IsEnabled);     // covered, not shown as "not supported"
             },
             "MainWindow_Saving");
+    }
+
+    // ---- scroll position of the logs (Plan D29, Instruction v00.01.05) ----
+
+    private static int _lineNumber;
+
+    /// <summary>One request and its response as the Protocol Log gets them: the response comes in pieces that
+    /// continue the same line (Plan section 4.3).</summary>
+    private static void AddExchange(MainViewModel viewModel)
+    {
+        var lines = viewModel.ProtocolLines;
+        foreach (string direction in new[] { "TX", "RX" })
+        {
+            if (lines.Count >= MainViewModel.ProtocolLogCapacity)
+            {
+                lines.RemoveAt(0);
+            }
+
+            lines.Add(new ProtocolLine($"line {Interlocked.Increment(ref _lineNumber)}", direction, "01 02 9B 00 00 03 9A"));
+        }
+
+        for (int piece = 0; piece < 2; piece++)
+        {
+            lines[^1] = lines[^1] with { Hex = lines[^1].Hex + " 00 00 00 00 00 00 00 00" };
+        }
+    }
+
+    private static ScrollViewer OpenProtocolLog(MainWindow view, MainViewModel viewModel)
+    {
+        viewModel.ToggleLogCommand.Execute(null);
+        view.LogTabs.SelectedIndex = 1;
+        WpfHost.Settle();
+        return Descendants<ScrollViewer>(view.ProtocolList).First();
+    }
+
+    [Fact]
+    public void MainWindow_ProtocolLog_FollowsTheNewestLineOnlyAtTheEnd()
+    {
+        MainViewModel viewModel = Session(SimulatedDevice.Provisioned(), AccessMode.Admin);
+
+        _host.Show(
+            () => new MainWindow(viewModel),
+            window =>
+            {
+                var view = (MainWindow)window;
+
+                // Opened: the newest line is in view.
+                ScrollViewer scroll = OpenProtocolLog(view, viewModel);
+                Assert.True(scroll.CanContentScroll);
+                Assert.True(scroll.ScrollableHeight > 0);
+                Assert.Equal(scroll.ScrollableHeight, scroll.VerticalOffset);
+                Assert.True(view.ProtocolScroll.IsFollowing);
+
+                // At the end the list goes on with the newest line.
+                for (int i = 0; i < 100; i++)
+                {
+                    AddExchange(viewModel);
+                    if (i % 10 == 0)
+                    {
+                        WpfHost.Settle();
+                        Assert.Equal(scroll.ScrollableHeight, scroll.VerticalOffset);
+                    }
+                }
+
+                WpfHost.Settle();
+                Assert.Equal(viewModel.ProtocolLines.Count, scroll.ExtentHeight);
+                Assert.Equal(scroll.ScrollableHeight, scroll.VerticalOffset);
+
+                // Scrolled away from the end, up or down: the list stays where the user put it.
+                foreach (double offset in new[] { 50.0, 120.0, 0.0, 1.0 })
+                {
+                    scroll.ScrollToVerticalOffset(offset);
+                    WpfHost.Settle();
+                    Assert.False(view.ProtocolScroll.IsFollowing);
+                    for (int i = 0; i < 5; i++)
+                    {
+                        AddExchange(viewModel);
+                        WpfHost.Settle();
+                        Assert.Equal(offset, scroll.VerticalOffset);
+                    }
+                }
+
+                // Lines that arrive while the other tab is shown do not move it either.
+                scroll.ScrollToVerticalOffset(50);
+                WpfHost.Settle();
+                view.LogTabs.SelectedIndex = 0;
+                WpfHost.Settle();
+                AddExchange(viewModel);
+                AddExchange(viewModel);
+                view.LogTabs.SelectedIndex = 1;
+                WpfHost.Settle();
+                Assert.Equal(50, Descendants<ScrollViewer>(view.ProtocolList).First().VerticalOffset);
+
+                // Back at the end: the newest line is followed again.
+                scroll = Descendants<ScrollViewer>(view.ProtocolList).First();
+                scroll.ScrollToBottom();
+                WpfHost.Settle();
+                Assert.True(view.ProtocolScroll.IsFollowing);
+                for (int i = 0; i < 5; i++)
+                {
+                    AddExchange(viewModel);
+                    WpfHost.Settle();
+                    Assert.Equal(scroll.ScrollableHeight, scroll.VerticalOffset);
+                }
+
+                // A taller window keeps the end in view.
+                view.Height += 60;
+                WpfHost.Settle();
+                AddExchange(viewModel);
+                WpfHost.Settle();
+                Assert.Equal(scroll.ScrollableHeight, scroll.VerticalOffset);
+            },
+            "MainWindow_ProtocolLog_Scroll");
+    }
+
+    [Fact]
+    public void MainWindow_ProtocolLog_AtItsCapacity_KeepsTheLinesInView()
+    {
+        MainViewModel viewModel = Session(SimulatedDevice.Provisioned(), AccessMode.Admin);
+
+        _host.Show(
+            () => new MainWindow(viewModel),
+            window =>
+            {
+                var view = (MainWindow)window;
+                ScrollViewer scroll = OpenProtocolLog(view, viewModel);
+                while (viewModel.ProtocolLines.Count < MainViewModel.ProtocolLogCapacity)
+                {
+                    AddExchange(viewModel);
+                }
+
+                WpfHost.Settle();
+                Assert.Equal(MainViewModel.ProtocolLogCapacity, scroll.ExtentHeight);
+
+                // In the middle: every new line drops the oldest one, and the lines in view stay.
+                scroll.ScrollToVerticalOffset(500);
+                WpfHost.Settle();
+                ProtocolLine first = viewModel.ProtocolLines[500];
+                AddExchange(viewModel);
+                WpfHost.Settle();
+                Assert.Equal(498, scroll.VerticalOffset);
+                Assert.Same(first, viewModel.ProtocolLines[(int)scroll.VerticalOffset]);
+
+                // Several exchanges before the next layout.
+                AddExchange(viewModel);
+                AddExchange(viewModel);
+                AddExchange(viewModel);
+                WpfHost.Settle();
+                Assert.Equal(492, scroll.VerticalOffset);
+                Assert.Same(first, viewModel.ProtocolLines[(int)scroll.VerticalOffset]);
+                Assert.False(view.ProtocolScroll.IsFollowing);
+
+                // The oldest lines in view are dropped in the end: the list stays at its first line.
+                scroll.ScrollToVerticalOffset(3);
+                WpfHost.Settle();
+                AddExchange(viewModel);
+                AddExchange(viewModel);
+                WpfHost.Settle();
+                Assert.Equal(0, scroll.VerticalOffset);
+                Assert.False(view.ProtocolScroll.IsFollowing);
+
+                // At the end the newest line stays in view.
+                scroll.ScrollToBottom();
+                WpfHost.Settle();
+                AddExchange(viewModel);
+                WpfHost.Settle();
+                Assert.Equal(MainViewModel.ProtocolLogCapacity, viewModel.ProtocolLines.Count);
+                Assert.Equal(scroll.ScrollableHeight, scroll.VerticalOffset);
+                Assert.True(view.ProtocolScroll.IsFollowing);
+            },
+            "MainWindow_ProtocolLog_Capacity");
+    }
+
+    /// <summary>Lets the dispatcher run for the time given, with the lines arriving between its layouts as they do
+    /// from the device thread.</summary>
+    private static void RunWithLinesArriving(MainViewModel viewModel, TimeSpan time)
+    {
+        var frame = new DispatcherFrame();
+        var feed = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(5) };
+        feed.Tick += (_, _) => AddExchange(viewModel);
+        var stop = new DispatcherTimer(DispatcherPriority.Input) { Interval = time };
+        stop.Tick += (_, _) => frame.Continue = false;
+        feed.Start();
+        stop.Start();
+        Dispatcher.PushFrame(frame);
+        feed.Stop();
+        stop.Stop();
+        WpfHost.Settle();
+    }
+
+    [Fact]
+    public void MainWindow_ProtocolLog_WhileLinesKeepArriving_StaysWhereTheUserPutIt()
+    {
+        MainViewModel viewModel = Session(SimulatedDevice.Provisioned(), AccessMode.Admin);
+
+        _host.Show(
+            () => new MainWindow(viewModel),
+            window =>
+            {
+                var view = (MainWindow)window;
+                ScrollViewer scroll = OpenProtocolLog(view, viewModel);
+                while (viewModel.ProtocolLines.Count < MainViewModel.ProtocolLogCapacity)
+                {
+                    AddExchange(viewModel);
+                }
+
+                // In the middle of a full log.
+                scroll.ScrollToVerticalOffset(1000);
+                WpfHost.Settle();
+                ProtocolLine first = viewModel.ProtocolLines[1000];
+                RunWithLinesArriving(viewModel, TimeSpan.FromMilliseconds(600));
+                Assert.InRange(scroll.VerticalOffset, 1, 990);      // lines were dropped meanwhile
+                Assert.Same(first, viewModel.ProtocolLines[(int)scroll.VerticalOffset]);
+
+                // At the end.
+                scroll.ScrollToBottom();
+                WpfHost.Settle();
+                ProtocolLine last = viewModel.ProtocolLines[^1];
+                RunWithLinesArriving(viewModel, TimeSpan.FromMilliseconds(300));
+                Assert.NotSame(last, viewModel.ProtocolLines[^1]);
+                Assert.Equal(scroll.ScrollableHeight, scroll.VerticalOffset);
+                Assert.True(view.ProtocolScroll.IsFollowing);
+
+                // One step of the mouse wheel away from the end: held from then on.
+                scroll.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, 120) { RoutedEvent = UIElement.MouseWheelEvent });
+                WpfHost.Settle();
+                Assert.False(view.ProtocolScroll.IsFollowing);
+                Assert.True(scroll.VerticalOffset < scroll.ScrollableHeight);
+                first = viewModel.ProtocolLines[(int)scroll.VerticalOffset];
+                RunWithLinesArriving(viewModel, TimeSpan.FromMilliseconds(300));
+                Assert.Same(first, viewModel.ProtocolLines[(int)scroll.VerticalOffset]);
+                Assert.False(view.ProtocolScroll.IsFollowing);
+            },
+            "MainWindow_ProtocolLog_Arriving");
+    }
+
+    [Fact]
+    public void MainWindow_MessageLog_KeepsThePositionTheSameWay()
+    {
+        MainViewModel viewModel = Session(SimulatedDevice.Provisioned(), AccessMode.User);
+
+        _host.Show(
+            () => new MainWindow(viewModel),
+            window =>
+            {
+                var view = (MainWindow)window;
+                for (int i = 0; i < 40; i++)
+                {
+                    viewModel.Messages.Add(new MessageLine("00:00:00", MessageLevel.Info, $"message {i}"));
+                }
+
+                // Opened after the lines arrived: the newest line is in view.
+                viewModel.ToggleLogCommand.Execute(null);
+                WpfHost.Settle();
+                ScrollViewer scroll = Descendants<ScrollViewer>(view.MessageList).First();
+                Assert.True(scroll.ScrollableHeight > 0);
+                Assert.Equal(scroll.ScrollableHeight, scroll.VerticalOffset);
+
+                viewModel.Messages.Add(new MessageLine("00:00:01", MessageLevel.Info, "at the end"));
+                WpfHost.Settle();
+                Assert.Equal(scroll.ScrollableHeight, scroll.VerticalOffset);
+
+                scroll.ScrollToVerticalOffset(10);
+                WpfHost.Settle();
+                viewModel.Messages.Add(new MessageLine("00:00:02", MessageLevel.Info, "while reading"));
+                WpfHost.Settle();
+                Assert.Equal(10, scroll.VerticalOffset);
+                Assert.False(view.MessageScroll.IsFollowing);
+            },
+            "MainWindow_MessageLog_Scroll");
     }
 
     private static IEnumerable<T> Descendants<T>(DependencyObject root)

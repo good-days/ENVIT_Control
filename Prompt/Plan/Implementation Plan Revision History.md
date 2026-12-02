@@ -4,6 +4,7 @@
 
 | 차수 | 날짜 | 바뀐 § | 내용 | 이전 판 |
 |---|---|---|---|---|
+| 7차 | 2026-12-02 | 머리말, §3(D29), §7.2, §11 | Log의 Scroll 위치(D29): Program이 사용자가 둔 위치를 옮기지 않고, 마지막 줄이 보일 때만 새 줄을 따라간다. Phase 2에 수정 Version `v00.01.05`를 더했다 | `previous/Implementation Plan_261202_6.md` |
 | 6차 | 2026-12-02 | 머리말, §3(D11), §4.1, §5.3, §6.3, §7.2, §11 | 새 DLL `0.10.2.0`(Commit `b5ebb6c`)과 Firmware `v00.09.15`를 기준으로 올렸다: 대응 Application을 `v00.09.15` 이상으로(§4.1, §6.3), 상태 읽기에 `0x9B`를 넣고(§5.3), PSU 이상 표시를 Error와 Warning의 두 단계로 정했다(D11, §7.2) | `previous/Implementation Plan_261202_5.md` |
 | 5차 | 2026-12-02 | 머리말, §3, §4.1, §5.3, §10.1, §11 | Phase 2 범위 검토의 결정 반영: On / Off 표시(D25), 밝기 입력(D26), 전체 조작(D27), Data Save(D28), Main Window의 Polling 주기 0.5 s(§5.3, P-3 일부). Firmware `v00.09.15`의 변경과 새 DLL이 필요한 점(§4.1), Phase 2의 Version 구성(§11). Phase 1 Merge(`v00.01.00`)를 상태에 적었다 | `previous/Implementation Plan_261202_4.md` |
 | 4차 | 2026-12-02 | 머리말, §4.3, §7.1 | Phase 1 장비 검사의 실측 반영: UDP Mode이거나 Port가 다른 Device에 TCP로 연결하면 시간 초과가 아니라 거부로 끝난다(§7.1의 구분을 표로 고침, DLL 문서 수정 후보). Serial은 응답이 조각으로 들어와 Protocol Log에서 한 줄로 잇는다(§4.3) | `previous/Implementation Plan_261202_3.md` |

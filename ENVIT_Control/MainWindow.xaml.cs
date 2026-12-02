@@ -1,14 +1,14 @@
-﻿using System.Collections.Specialized;
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using ENVIT_Control.ViewModels;
+using ENVIT_Control.Views;
 
 namespace ENVIT_Control;
 
-/// <summary>Main window. The code here is view behaviour only: the window grows with the log, and the logs follow
-/// their newest line.</summary>
+/// <summary>Main window. The code here is view behaviour only: the window grows with the log, and the logs keep
+/// the scroll position the user chose (<see cref="LogScroll"/>).</summary>
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
@@ -21,14 +21,22 @@ public partial class MainWindow : Window
         DataContext = viewModel;
         viewModel.PropertyChanged += OnViewModelChanged;
         viewModel.CloseRequested += OnCloseRequested;
-        viewModel.Messages.CollectionChanged += (_, e) => Follow(MessageList, e);
-        viewModel.ProtocolLines.CollectionChanged += (_, e) => Follow(ProtocolList, e);
+        MessageScroll = LogScroll.Attach(MessageList, viewModel.Messages);
+        ProtocolScroll = LogScroll.Attach(ProtocolList, viewModel.ProtocolLines);
         Closed += (_, _) =>
         {
             viewModel.PropertyChanged -= OnViewModelChanged;
             viewModel.CloseRequested -= OnCloseRequested;
+            MessageScroll.Detach();
+            ProtocolScroll.Detach();
         };
     }
+
+    /// <summary>Scroll position of the Message Log (Plan D29).</summary>
+    public LogScroll MessageScroll { get; }
+
+    /// <summary>Scroll position of the Protocol Log (Plan D29).</summary>
+    public LogScroll ProtocolScroll { get; }
 
     private void OnCloseRequested(object? sender, CloseReason reason) => Close();
 
@@ -64,14 +72,6 @@ public partial class MainWindow : Window
             box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
             box.SelectAll();
             e.Handled = true;
-        }
-    }
-
-    private static void Follow(ListBox list, NotifyCollectionChangedEventArgs e)
-    {
-        if (e.Action == NotifyCollectionChangedAction.Add && list.IsVisible && e.NewItems is { Count: > 0 } items)
-        {
-            list.ScrollIntoView(items[^1]);
         }
     }
 }
