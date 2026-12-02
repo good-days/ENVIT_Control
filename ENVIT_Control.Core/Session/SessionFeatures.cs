@@ -42,7 +42,8 @@ public sealed record SessionFeatures
 
     public bool Sequential { get; private init; }
 
-    /// <summary>Internal trigger frequency and settings: Admin Mode only (Plan D10).</summary>
+    /// <summary>Frequency of the internal trigger: both modes, for a device with a Trigger Output (Plan D10 as
+    /// changed 2026-12-02).</summary>
     public bool InternalTrigger { get; private init; }
 
     /// <summary>Data Save of the top bar.</summary>
@@ -78,7 +79,7 @@ public sealed record SessionFeatures
             Continuous = info.Supports(OperationMode.Continuous),
             Strobe = info.Supports(OperationMode.Strobe),
             Sequential = info.Supports(OperationMode.Sequential),
-            InternalTrigger = admin,
+            InternalTrigger = info.TriggerOutputs > 0,
             DataSave = true,
             ProtocolLog = admin,
             LanguageSwitch = admin,

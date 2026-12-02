@@ -430,7 +430,8 @@ public sealed class SimulatedDevice : IControlDevice
     public static long ActualMilliHzOf(int hz)
     {
         long divider = (long)Math.Round((double)InternalTriggerClockHz / hz, MidpointRounding.AwayFromZero);
-        return InternalTriggerClockHz * 1000 / divider;
+        // Rounded to the nearest mHz, as the device answers (999 Hz: 999001 mHz, measured 2026-12-02).
+        return (InternalTriggerClockHz * 1000 + divider / 2) / divider;
     }
 
     /// <summary>Sets a Trigger Output as if it had been set before the connection.</summary>

@@ -118,6 +118,11 @@ public static class StringKeys
     public const string MsgCountersClearFailed = "Msg_CountersClearFailed";
     public const string MsgCountersLate = "Msg_CountersLate";
 
+    // Internal trigger (v00.02.04). {0} = frequency in Hz.
+    public const string TrigActual = "Trig_Actual";
+    public const string MsgFrequencyApplied = "Msg_FrequencyApplied";
+    public const string MsgFrequencyRejected = "Msg_FrequencyRejected";
+
     /// <summary>Keys bound in XAML with {l:Tr ...}.</summary>
     public static IReadOnlyList<string> XamlOnly { get; } =
     [
@@ -130,5 +135,6 @@ public static class StringKeys
         "Main_All", "Main_AllOn", "Main_AllOff", "Main_OutputOn", "Main_OutputLampToolTip", "Main_Saving",
         "Trig_Source", "Trig_Retrigger", "Trig_Delay", "Trig_Pulse", "Trig_Burst", "Trig_Apply", "Trig_Revert", "Trig_ApplyToolTip", "Trig_RevertToolTip", "Trig_DelayToolTip", "Trig_PulseToolTip", "Trig_BurstToolTip",
         "Trig_Fire", "Trig_Done", "Trig_Drop", "Trig_Restart", "Trig_Abort", "Trig_Late", "Trig_Clear", "Trig_ClearToolTip", "Trig_BusyToolTip", "Trig_FireToolTip", "Trig_DoneToolTip", "Trig_DropToolTip", "Trig_RestartToolTip", "Trig_AbortToolTip", "Trig_LateToolTip",
+        "Trig_Hz", "Trig_FrequencyToolTip", "Trig_FrequencyApplyToolTip", "Trig_ActualToolTip",
     ];
 }

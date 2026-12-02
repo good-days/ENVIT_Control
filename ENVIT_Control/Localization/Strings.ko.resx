@@ -156,4 +156,11 @@ Recovery 상태의 Device는 Master Key만 받습니다.</value></data>
   <data name="Trig_RestartToolTip" xml:space="preserve"><value>끝나기 전에 다시 시작한 횟수(다시 시작)</value></data>
   <data name="Trig_AbortToolTip" xml:space="preserve"><value>설정을 바꿔 중단된 Burst 수</value></data>
   <data name="Trig_LateToolTip" xml:space="preserve"><value>Device의 Timer 처리 지연 횟수. 0이어야 합니다.</value></data>
+  <data name="Trig_Actual" xml:space="preserve"><value>실제 {0} Hz</value></data>
+  <data name="Msg_FrequencyApplied" xml:space="preserve"><value>Internal Trigger: {0} Hz(실제 {1} Hz).</value></data>
+  <data name="Msg_FrequencyRejected" xml:space="preserve"><value>Internal Trigger: 주파수가 받아들여지지 않았습니다({0}).</value></data>
+  <data name="Trig_Hz" xml:space="preserve"><value>Hz</value></data>
+  <data name="Trig_FrequencyToolTip" xml:space="preserve"><value>Internal Trigger의 주파수, 1 ~ 100000 Hz. Source가 Internal인 Trigger Output이 모두 이 값을 씁니다.</value></data>
+  <data name="Trig_FrequencyApplyToolTip" xml:space="preserve"><value>주파수를 Device에 보냅니다.</value></data>
+  <data name="Trig_ActualToolTip" xml:space="preserve"><value>Device의 Timer가 실제로 만드는 주파수. 설정값과 조금 다를 수 있습니다.</value></data>
 </root>

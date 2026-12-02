@@ -175,6 +175,7 @@ public class TriggerOutputTests
     [InlineData(1000, 1_000_000)]
     [InlineData(100_000, 100_000_000)]
     [InlineData(70_000, 69_991_251)]        // 240 MHz / 3429
+    [InlineData(999, 999_001)]              // 999000.999 mHz, rounded as the device answers it
     public void Simulated_Frequency_AnswersWhatTheTimerMakes(int hz, long actual)
     {
         var device = SimulatedDevice.Provisioned();

@@ -430,13 +430,26 @@
                 <TextBlock Text="{l:Tr Main_RecoveryBanner}" Foreground="{StaticResource Brush.OnPrimary}" FontWeight="SemiBold" />
             </Border>
 
-            <!-- Trigger header. The internal trigger belongs to Admin Mode (Plan D10). -->
+            <!-- Trigger header with the frequency of the internal trigger: both modes, sent with Apply (Plan D10,
+                 D31). -->
             <Border Grid.Row="1" Style="{StaticResource Bar.Header}">
                 <DockPanel LastChildFill="False">
                     <TextBlock DockPanel.Dock="Left" Text="{l:Tr Main_Trigger}" Style="{StaticResource Bar.Text}" />
-                    <TextBlock x:Name="InternalTriggerText" DockPanel.Dock="Right" Text="{l:Tr Main_InternalTrigger}" Style="{StaticResource Bar.Text}"
-                               FontWeight="Normal"
-                               Visibility="{Binding Features.InternalTrigger, Converter={StaticResource BoolToVisibility}}" />
+                    <StackPanel x:Name="InternalTriggerPanel" DockPanel.Dock="Right" Orientation="Horizontal"
+                                Visibility="{Binding Features.InternalTrigger, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock x:Name="InternalTriggerText" Text="{l:Tr Main_InternalTrigger}" Style="{StaticResource Bar.Text}"
+                                   FontWeight="Normal" />
+                        <TextBox x:Name="InternalTriggerBox" Style="{StaticResource Setting.Number}" Width="72" Height="22" MaxLength="6"
+                                 Margin="8,0,4,0" Tag="{Binding InternalTrigger.State}" ToolTip="{l:Tr Trig_FrequencyToolTip}"
+                                 Text="{Binding InternalTrigger.FrequencyText, UpdateSourceTrigger=PropertyChanged}"
+                                 PreviewTextInput="OnNumberInput" GotKeyboardFocus="OnNumberFocus" />
+                        <TextBlock Text="{l:Tr Trig_Hz}" Style="{StaticResource Bar.Text}" FontWeight="Normal" />
+                        <TextBlock x:Name="InternalTriggerActualText" Text="{Binding InternalTrigger.ActualText}" Style="{StaticResource Bar.Text}"
+                                   FontWeight="Normal" Opacity="0.85" Margin="12,0,0,0" ToolTip="{l:Tr Trig_ActualToolTip}" />
+                        <Button x:Name="InternalTriggerApply" Style="{StaticResource Button.Base}" Content="{l:Tr Trig_Apply}"
+                                ToolTip="{l:Tr Trig_FrequencyApplyToolTip}" Command="{Binding InternalTrigger.ApplyCommand}"
+                                MinHeight="22" Padding="8,0" Margin="10,0,0,0" />
+                    </StackPanel>
                 </DockPanel>
             </Border>
 

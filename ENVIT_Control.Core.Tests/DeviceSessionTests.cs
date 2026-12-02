@@ -253,7 +253,7 @@ public class DeviceSessionTests
         Assert.True(f.Continuous);
         Assert.True(f.TriggerOutput);
         Assert.True(f.DataSave);
-        Assert.False(f.InternalTrigger);
+        Assert.True(f.InternalTrigger);         // both modes (Plan D10 as changed 2026-12-02)
         Assert.False(f.ProtocolLog);
         Assert.False(f.LanguageSwitch);
         Assert.Equal([ConfigurationTab.Network], f.ConfigurationTabs);
@@ -271,6 +271,16 @@ public class DeviceSessionTests
         Assert.Equal(
             [ConfigurationTab.Network, ConfigurationTab.Calibration, ConfigurationTab.Update, ConfigurationTab.Factory, ConfigurationTab.Psu, ConfigurationTab.System],
             f.ConfigurationTabs);
+    }
+
+    [Fact]
+    public void Features_InternalTrigger_NeedsATriggerOutput()
+    {
+        DeviceInfo without = SimulatedDevice.DefaultInfo with { TriggerOutputs = 0 };
+
+        Assert.False(SessionFeatures.For(AccessMode.User, DeviceState.Application, without).InternalTrigger);
+        Assert.False(SessionFeatures.For(AccessMode.Admin, DeviceState.Application, without).InternalTrigger);
+        Assert.False(SessionFeatures.For(AccessMode.Admin, DeviceState.Application, without).TriggerOutput);
     }
 
     [Fact]

@@ -69,7 +69,7 @@ public sealed class MainViewModelTests : IDisposable
     {
         MainViewModel vm = Create(SimulatedDevice.Provisioned(), AccessMode.User, out _);
 
-        Assert.False(vm.Features.InternalTrigger);
+        Assert.True(vm.Features.InternalTrigger);       // not an Admin Mode part any more (Plan D10 as changed 2026-12-02)
         Assert.False(vm.Features.ProtocolLog);
         Assert.False(vm.Features.LanguageSwitch);
         Assert.Empty(vm.ProtocolLines);

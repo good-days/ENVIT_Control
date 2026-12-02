@@ -62,6 +62,9 @@ public sealed class WpfHost : IDisposable
 
     public void Run(Action action) => _dispatcher.Invoke(action);
 
+    /// <summary>Queues an action for the UI thread, as the program does with the events of a session.</summary>
+    public void Post(Action action) => _dispatcher.BeginInvoke(action);
+
     /// <summary>Shows the window off screen, lets the bindings settle, runs the checks, saves a picture and closes.</summary>
     public void Show(Func<Window> create, Action<Window> check, string shotName)
     {
@@ -139,11 +142,13 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
         _host.Run(() => Loc.Instance.SetLanguage(Loc.English));
     }
 
-    private MainViewModel Session(SimulatedDevice device, AccessMode mode)
+    /// <param name="onUiThread">True for a test that lets the device answer while the window is shown: the events
+    /// of the session reach the view model on the UI thread, as in the program.</param>
+    private MainViewModel Session(SimulatedDevice device, AccessMode mode, bool onUiThread = false)
     {
         byte[]? key = mode == AccessMode.Admin ? device.MasterKey : null;
         DeviceSession session = new SessionConnector(new FakeConnector(device)).Connect(new SerialLink("COM10"), mode, key).Session!;
-        var viewModel = new MainViewModel(session, _dialogs, action => action());
+        var viewModel = new MainViewModel(session, _dialogs, onUiThread ? _host.Post : action => action());
         _cleanup.Add(viewModel);
         _cleanup.Add(session);
         return viewModel;
@@ -215,8 +220,10 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.Equal(2.0, view.StrobeArea.ActualWidth / view.ContinuousArea.ActualWidth, 0.05);
                 Assert.Equal(view.StrobeArea.ActualWidth, view.SequentialArea.ActualWidth, 1.0);
 
+                // The internal trigger is shown in User Mode too (Plan D10 as changed 2026-12-02).
+                Assert.Equal(Visibility.Visible, view.InternalTriggerPanel.Visibility);
+
                 // Admin parts are not shown (Plan section 6.1).
-                Assert.NotEqual(Visibility.Visible, view.InternalTriggerText.Visibility);
                 Assert.NotEqual(Visibility.Visible, ((TabItem)view.LogTabs.Items[1]).Visibility);
                 Assert.NotEqual(Visibility.Visible, view.LogTabs.Visibility);
             },
@@ -233,7 +240,7 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
             window =>
             {
                 var view = (MainWindow)window;
-                Assert.Equal(Visibility.Visible, view.InternalTriggerText.Visibility);
+                Assert.Equal(Visibility.Visible, view.InternalTriggerPanel.Visibility);
                 Assert.Equal(Visibility.Visible, ((TabItem)view.LogTabs.Items[1]).Visibility);
 
                 // Opening the log extends the window by the height of the log.
@@ -284,7 +291,7 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.Equal("Bootloader (v00.03.06)", view.DeviceTitleText.Text);
                 Assert.False(view.TriggerOutputArea.IsEnabled);
                 Assert.False(view.ContinuousArea.IsEnabled);
-                Assert.NotEqual(Visibility.Visible, view.InternalTriggerText.Visibility);
+                Assert.NotEqual(Visibility.Visible, view.InternalTriggerPanel.Visibility);
             },
             "MainWindow_Bootloader");
     }
@@ -392,6 +399,67 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
             "MainWindow_Saving");
     }
 
+    // ---- internal trigger of the Trigger header (Plan D10, Instruction v00.02.04) ----
+
+    [Theory]
+    [InlineData(AccessMode.User)]
+    [InlineData(AccessMode.Admin)]
+    public void MainWindow_InternalTrigger_IsSetWithApplyInBothModes(AccessMode mode)
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.InternalTriggerHz = 70_000;
+        MainViewModel viewModel = Session(device, mode, onUiThread: true);
+
+        _host.Show(
+            () => new MainWindow(viewModel),
+            window =>
+            {
+                var view = (MainWindow)window;
+                Assert.Equal(Visibility.Visible, view.InternalTriggerPanel.Visibility);
+                Assert.Equal("Internal Trigger", view.InternalTriggerText.Text);
+                Assert.Equal("70000", view.InternalTriggerBox.Text);
+                Assert.Equal("actual 69991.251 Hz", view.InternalTriggerActualText.Text);
+                Assert.False(view.InternalTriggerApply.IsEnabled);
+
+                // Typing marks the box and enables Apply; nothing is sent.
+                int calls = device.Calls.Count;
+                view.InternalTriggerBox.Text = "250";
+                WpfHost.Settle();
+                Assert.Equal(EditState.Edited, view.InternalTriggerBox.Tag);
+                Assert.Same(view.FindResource("Brush.Edited"), view.InternalTriggerBox.Background);
+                Assert.True(view.InternalTriggerApply.IsEnabled);
+                Assert.Equal(calls, device.Calls.Count);
+
+                view.InternalTriggerBox.Text = "0";
+                WpfHost.Settle();
+                Assert.Equal(EditState.Invalid, view.InternalTriggerBox.Tag);
+                Assert.False(view.InternalTriggerApply.IsEnabled);
+
+                // Apply.
+                view.InternalTriggerBox.Text = "250";
+                WpfHost.Settle();
+                // The answer comes back on this thread: keep the dispatcher running instead of waiting on the task.
+                viewModel.InternalTrigger!.ApplyCommand.Execute(null);
+                for (int i = 0; i < 500 && (device.InternalTriggerHz != 250 || viewModel.InternalTrigger.IsBusy); i++)
+                {
+                    WpfHost.Settle();
+                    Thread.Sleep(10);
+                }
+
+                WpfHost.Settle();
+                Assert.Equal(250, device.InternalTriggerHz);
+                Assert.Equal("actual 250 Hz", view.InternalTriggerActualText.Text);
+                Assert.Equal("Internal Trigger: 250 Hz (actual 250 Hz).", viewModel.Messages[^1].Text);
+                Assert.Equal("Internal Trigger: 250 Hz (actual 250 Hz).", viewModel.LastMessage);
+                Assert.Equal(EditState.Same, view.InternalTriggerBox.Tag);
+                Assert.False(view.InternalTriggerApply.IsEnabled);
+
+                // The header with the box leaves the Trigger Output area without a scroll bar.
+                Assert.Equal(0, Descendants<ScrollViewer>(view.TriggerOutputArea).First().ScrollableHeight);
+            },
+            "MainWindow_InternalTrigger_" + mode);
+    }
+
     // ---- Trigger Output area (Plan D30, D31, Instruction v00.02.02) ----
 
     [Fact]
@@ -456,6 +524,54 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.Equal(0, scroll.ScrollableHeight);
             },
             "MainWindow_TriggerOutput");
+    }
+
+    /// <summary>The answers of the device arrive on the UI thread in the order of the program or in the other
+    /// order; either way the screen and the log end the same (Instruction v00.02.04 section 7).</summary>
+    [Fact]
+    public void MainWindow_TriggerOutput_Apply_ShowsTheAnswerOfTheDevice()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.InternalTriggerHz = 1000;
+        device.PresetTrigger(new TriggerOutputSettings(0, true, 0, RetriggerMode.Restart, 10, 10, 1));
+        device.PresetCounters(new TriggerOutputCounters(0, Fire: 8, Drop: 0, Restart: 0, Done: 7, Late: 0, Abort: 0, Busy: true));
+        MainViewModel viewModel = Session(device, AccessMode.User, onUiThread: true);
+
+        _host.Show(
+            () => new MainWindow(viewModel),
+            window =>
+            {
+                var view = (MainWindow)window;
+                var column = (FrameworkElement)view.TriggerOutputChannels.ItemContainerGenerator.ContainerFromIndex(0);
+                List<TextBox> boxes = [.. Descendants<TextBox>(column)];
+                TriggerOutputChannelViewModel output = viewModel.TriggerOutput!.Outputs[0];
+                int before = viewModel.Messages.Count;
+
+                boxes[0].Text = "100";          // delay 100 us
+                boxes[1].Text = "100";          // pulse 100 us
+                boxes[2].Text = "5";            // 5 x 200 us = the trigger period of 1 kHz
+                WpfHost.Settle();
+                output.ApplyCommand.Execute(null);
+                for (int i = 0; i < 500 && (device.TriggerSets.Count == 0 || output.IsBusy || output.Counters.Abort == 0); i++)
+                {
+                    WpfHost.Settle();
+                    Thread.Sleep(10);
+                }
+
+                WpfHost.Settle();
+                Assert.Equal([new TriggerOutputSettings(0, true, 0, RetriggerMode.Restart, 1000, 1000, 5)], device.TriggerSets);
+                Assert.Equal(["100.0", "100.0", "5"], boxes.Select(b => b.Text));
+                Assert.All(boxes, b => Assert.Equal(EditState.Same, b.Tag));
+                Assert.Equal(1u, output.Counters.Abort);        // the burst the set stopped
+                Assert.True(output.HasNotice);
+                Assert.Equal(
+                    [
+                        "OUT 1: the settings were applied.",
+                        "OUT 1: A burst takes 1000.0 µs and the internal trigger comes every 1000.0 µs: the burst starts again before it ends and never completes.",
+                    ],
+                    viewModel.Messages.Skip(before).Select(m => m.Text));
+            },
+            "MainWindow_TriggerOutput_Applied");
     }
 
     // ---- scroll position of the logs (Plan D29, Instruction v00.01.05) ----

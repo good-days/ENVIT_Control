@@ -156,4 +156,11 @@ Saved: network settings, PSU targets, brightness, calibration, output restore se
   <data name="Trig_RestartToolTip" xml:space="preserve"><value>Bursts started again before they ended (Restart)</value></data>
   <data name="Trig_AbortToolTip" xml:space="preserve"><value>Bursts stopped by a change of the settings</value></data>
   <data name="Trig_LateToolTip" xml:space="preserve"><value>Late timer handling of the device. It should stay 0.</value></data>
+  <data name="Trig_Actual" xml:space="preserve"><value>actual {0} Hz</value></data>
+  <data name="Msg_FrequencyApplied" xml:space="preserve"><value>Internal Trigger: {0} Hz (actual {1} Hz).</value></data>
+  <data name="Msg_FrequencyRejected" xml:space="preserve"><value>Internal Trigger: the frequency was not accepted ({0}).</value></data>
+  <data name="Trig_Hz" xml:space="preserve"><value>Hz</value></data>
+  <data name="Trig_FrequencyToolTip" xml:space="preserve"><value>Frequency of the internal trigger, 1 to 100000 Hz. Every Trigger Output with the source Internal uses it.</value></data>
+  <data name="Trig_FrequencyApplyToolTip" xml:space="preserve"><value>Sends the frequency to the device.</value></data>
+  <data name="Trig_ActualToolTip" xml:space="preserve"><value>The frequency the timer of the device makes. It can differ a little from the frequency set.</value></data>
 </root>
