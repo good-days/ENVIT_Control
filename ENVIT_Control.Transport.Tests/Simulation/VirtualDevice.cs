@@ -117,6 +117,25 @@ internal sealed class VirtualDevice : IEnvitTransport, IDisposable
     /// <summary>True: a set or clear of one TO answers the packets of both, which no device does.</summary>
     public bool AnswersBothTriggerOutputs { get; set; }
 
+    // Network (0xE0, 0xE7, 0xE9, 0xEF). Settings as the 15 bytes of 0xE0: [mode][port u16][ip 4][subnet 4][gateway 4].
+
+    /// <summary>Settings in RAM. Default: UDP, port 1000, 192.168.0.100 / 255.255.255.0, no gateway.</summary>
+    public byte[] NetworkInRam { get; set; } = [0, 0xE8, 0x03, 192, 168, 0, 100, 255, 255, 255, 0, 0, 0, 0, 0];
+
+    /// <summary>Settings in use.</summary>
+    public byte[] NetworkInUse { get; set; } = [0, 0xE8, 0x03, 192, 168, 0, 100, 255, 255, 255, 0, 0, 0, 0, 0];
+
+    public byte[] Mac { get; set; } = [0x02, 0x00, 0x00, 0x56, 0x44, 0x01];
+
+    /// <summary>0 = calculated from the unique ID, 1 = set.</summary>
+    public byte MacSource { get; set; }
+
+    public bool EthernetLink { get; set; } = true;
+
+    public bool EthernetReady { get; set; } = true;
+
+    public int NetworkApplyCount { get; private set; }
+
     /// <summary>The next request gets no response.</summary>
     public bool DropNextResponse { get; set; }
 
@@ -351,6 +370,48 @@ internal sealed class VirtualDevice : IEnvitTransport, IDisposable
 
             case 0xA9:
                 return IsBootloader ? No(0x01) : TriggerCount(read, p);
+
+            case 0xE0:
+                return IsBootloader ? No(0x01) : NetworkAll(read, p);
+
+            case 0xE9:
+                if (IsBootloader)
+                {
+                    return No(0x01);
+                }
+
+                return read ? Ok(NetworkStatus()) : No(0x02);
+
+            case 0xE7:
+            case 0xEF:
+                if (IsBootloader)
+                {
+                    return No(0x01);
+                }
+
+                if (read || p.Length != 0)
+                {
+                    return No(read ? (byte)0x02 : (byte)0x03);
+                }
+
+                if (command == 0xE7)
+                {
+                    if (SaveFault is { } saveFault)
+                    {
+                        return (false, [0x06, saveFault]);
+                    }
+
+                    SaveCount++;
+                }
+
+                // The settings are used after the response; the tests look at them after the call.
+                if (!NetworkInRam.AsSpan().SequenceEqual(NetworkInUse))
+                {
+                    NetworkInUse = [.. NetworkInRam];
+                    NetworkApplyCount++;
+                }
+
+                return Ok();
 
             case 0xFF:
                 if (IsBootloader)
@@ -613,6 +674,54 @@ internal sealed class VirtualDevice : IEnvitTransport, IDisposable
         }
 
         return Ok(Masks(InternalTriggerHz, InternalTriggerActualMhz ?? InternalTriggerHz * 1000));
+    }
+
+    /// <summary>0xE0: ENQ without payload = the settings in RAM; SOH with the 15 bytes sets them. Range (0x04) for a
+    /// mode above 1, port 0, an address 0.0.0.0, 127.x or 224 and above, a mask that is not /1 to /30, a gateway
+    /// that is neither 0.0.0.0 nor a host address.</summary>
+    private (bool, byte[]) NetworkAll(bool read, byte[] p)
+    {
+        if (read)
+        {
+            return p.Length == 0 ? Ok([.. NetworkInRam]) : No(0x03);
+        }
+
+        if (p.Length != 15)
+        {
+            return No(0x03);
+        }
+
+        static bool Host(ReadOnlySpan<byte> a) => !(a[0] == 0 && a[1] == 0 && a[2] == 0 && a[3] == 0) && a[0] != 127 && a[0] < 224;
+        uint mask = BinaryPrimitives.ReadUInt32BigEndian(p.AsSpan(7));
+        int ones = System.Numerics.BitOperations.LeadingZeroCount(~mask);
+        bool maskValid = ones is >= 1 and <= 30 && (mask << ones) == 0;
+        bool gatewayValid = BinaryPrimitives.ReadUInt32BigEndian(p.AsSpan(11)) == 0 || Host(p.AsSpan(11, 4));
+        if (p[0] > 1 || BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(1)) == 0 || !Host(p.AsSpan(3, 4)) || !maskValid || !gatewayValid)
+        {
+            return No(0x04);
+        }
+
+        NetworkInRam = [.. p];
+        return Ok([.. NetworkInRam]);
+    }
+
+    /// <summary>0xE9, 57 bytes: [link][phy][sock][mode][ip 4][subnet 4][gateway 4][port u16][mac 6][mac source]
+    /// [pending][ready][peer ip 4][peer port u16][rx][tx][tx err][link down][reinit][epoch] (u32 each).</summary>
+    private byte[] NetworkStatus()
+    {
+        var p = new byte[57];
+        byte[] use = NetworkInUse;
+        p[0] = (byte)(EthernetLink ? 1 : 0);
+        p[1] = (byte)(EthernetLink ? 0x07 : 0x00);
+        p[2] = use[0] == 1 ? (byte)0x14 : (byte)0x22;
+        p[3] = use[0];
+        use.AsSpan(3, 12).CopyTo(p.AsSpan(4));
+        use.AsSpan(1, 2).CopyTo(p.AsSpan(16));
+        Mac.CopyTo(p.AsSpan(18));
+        p[24] = MacSource;
+        p[25] = (byte)(NetworkInRam.AsSpan().SequenceEqual(use) ? 0 : 1);
+        p[26] = (byte)(EthernetReady ? 1 : 0);
+        return p;
     }
 
     private byte[] BrightOne(byte ch)
