@@ -72,6 +72,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _loc.PropertyChanged += OnLanguageChanged;
         _session.OperationModeChanged += OnOperationModeChanged;
         _session.LinkLost += OnLinkLost;
+        _session.LinkChanged += OnLinkChanged;
         if (Features.ProtocolLog)
         {
             // The lines of the connection are there already; later lines arrive through the event.
@@ -260,6 +261,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _loc.PropertyChanged -= OnLanguageChanged;
         _session.OperationModeChanged -= OnOperationModeChanged;
         _session.LinkLost -= OnLinkLost;
+        _session.LinkChanged -= OnLinkChanged;
         _session.ProtocolLog.Added -= OnProtocolLogAdded;
     }
 
@@ -348,6 +350,19 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(OperationModeText));
         OnPropertyChanged(nameof(LedControlHeader));
         AddMessage(MessageLevel.Info, _loc.Format(StringKeys.MsgModeChanged, OperationModeText));
+    });
+
+    /// <summary>The program reached the device again over another link (changed network settings): the top bar
+    /// shows the new link.</summary>
+    private void OnLinkChanged(object? sender, EventArgs e) => _post(() =>
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        OnPropertyChanged(nameof(LinkText));
+        AddMessage(MessageLevel.Info, _loc.Format(StringKeys.MsgReconnected, LinkText));
     });
 
     private void OnLinkLost(object? sender, EventArgs e) => _post(() =>

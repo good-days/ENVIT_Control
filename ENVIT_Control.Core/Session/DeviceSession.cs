@@ -15,6 +15,41 @@ public sealed record SessionOptions
 
     /// <summary>Largest number of Protocol Log lines kept.</summary>
     public int ProtocolLogCapacity { get; init; } = 2000;
+
+    /// <summary>How long the program tries to reach the device again after changed network settings were applied.
+    /// The device uses them at the latest 3.5 s after its response (Plan section 4.3).</summary>
+    public TimeSpan ReconnectTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>Pause between two tries to reach the device again.</summary>
+    public TimeSpan ReconnectRetryDelay { get; init; } = TimeSpan.FromMilliseconds(300);
+}
+
+/// <summary>Network settings of the device as the Network tab shows them: the ones in RAM and the state.</summary>
+public sealed record NetworkState(NetworkSettings InRam, NetworkStatus Status);
+
+/// <summary>What an apply or a save of the network settings did to the link (Plan section 7.3).</summary>
+public enum NetworkApplyOutcome
+{
+    /// <summary>The link is the one before: nothing changed for the device, or the link is serial.</summary>
+    LinkKept,
+
+    /// <summary>The Ethernet link broke and the program reached the device again with the new settings.</summary>
+    Reconnected,
+}
+
+/// <summary>Result of <see cref="DeviceSession.ApplyNetworkAsync"/>.</summary>
+/// <param name="Link">The link in use afterwards.</param>
+/// <param name="State">The network settings read after the apply.</param>
+public sealed record NetworkApplyResult(NetworkApplyOutcome Outcome, LinkSettings Link, NetworkState State);
+
+/// <summary>
+/// Changed network settings were applied and the device could not be reached again in time. The connection is
+/// over; <see cref="NewLink"/> is where the device should answer now.
+/// </summary>
+public sealed class NetworkReconnectException(LinkSettings newLink, string message, Exception? innerException = null)
+    : Exception(message, innerException)
+{
+    public LinkSettings NewLink { get; } = newLink;
 }
 
 /// <summary>What is read once after the connection of an application (Instruction v00.01.01 section 3).</summary>
@@ -46,7 +81,10 @@ public sealed record InitialState(IReadOnlyList<int> Brightness, OutputState Out
 /// </summary>
 public sealed class DeviceSession : IDisposable
 {
-    private readonly IControlDevice _device;
+    private IControlDevice _device;
+    private readonly IDeviceConnector? _connector;
+    private readonly EventHandler<DeviceTraceEventArgs>? _trace;
+    private byte[]? _key;
     private readonly DeviceWorker _worker;
     private readonly SessionOptions _options;
     private readonly object _gate = new();
@@ -57,9 +95,14 @@ public sealed class DeviceSession : IDisposable
     private TriggerOutputCounters[] _triggerCounters;
     private bool _closed;
 
+    /// <param name="connector">Opens the link again after changed network settings (Instruction v00.03.02).</param>
+    /// <param name="key">Admin Mode: the key the device accepted. It is kept in memory with the session for the
+    /// unlock after a reconnect, and cleared when the session ends (Plan section 6.2).</param>
+    /// <param name="trace">Admin Mode: the handler that writes the bytes of a link to the Protocol Log.</param>
     internal DeviceSession(
         IControlDevice device, LinkSettings link, ConnectResult result, InitialState? initial,
-        LogBuffer<ProtocolLogEntry> protocolLog, SessionOptions options)
+        LogBuffer<ProtocolLogEntry> protocolLog, SessionOptions options,
+        IDeviceConnector? connector = null, byte[]? key = null, EventHandler<DeviceTraceEventArgs>? trace = null)
     {
         if (!result.IsConnected || result.FirmwareVersion is null)
         {
@@ -68,6 +111,9 @@ public sealed class DeviceSession : IDisposable
 
         _device = device;
         _options = options;
+        _connector = connector;
+        _trace = trace;
+        _key = result.Mode == AccessMode.Admin && key is not null ? [.. key] : null;
         Link = link;
         Mode = result.Mode;
         State = result.State;
@@ -84,10 +130,15 @@ public sealed class DeviceSession : IDisposable
         Features = SessionFeatures.For(Mode, State, Info);
         ProtocolLog = protocolLog;
         _worker = new DeviceWorker(device, options.LinkLossThreshold);
-        _worker.LinkLost += (_, _) => LinkLost?.Invoke(this, EventArgs.Empty);
+        _worker.LinkLost += (_, _) =>
+        {
+            ForgetKey();        // the connection is over (Plan section 6.2)
+            LinkLost?.Invoke(this, EventArgs.Empty);
+        };
     }
 
-    public LinkSettings Link { get; }
+    /// <summary>The link in use. It changes when changed network settings were applied over Ethernet.</summary>
+    public LinkSettings Link { get; private set; }
 
     public AccessMode Mode { get; }
 
@@ -184,6 +235,9 @@ public sealed class DeviceSession : IDisposable
 
     /// <summary>The output state (on / off, pending, errors, warnings), the PSU state or the operation mode changed.</summary>
     public event EventHandler? StatusChanged;
+
+    /// <summary>The program reached the device again over another link (<see cref="Link"/>).</summary>
+    public event EventHandler? LinkChanged;
 
     /// <summary>The brightness of one or more channels changed.</summary>
     public event EventHandler? BrightnessChanged;
@@ -325,6 +379,57 @@ public sealed class DeviceSession : IDisposable
         }
 
         return applied;
+    });
+
+    // ---- network settings (Plan section 7.3, Instruction v00.03.02) ----
+
+    /// <summary>Reads the network settings in RAM and the network state.</summary>
+    public Task<NetworkState> ReadNetworkAsync() => _worker.RunAsync(ReadNetwork);
+
+    /// <summary>Sets the network settings in RAM and returns the ones the device has afterwards. The device uses
+    /// them after <see cref="ApplyNetworkAsync"/>.</summary>
+    public Task<NetworkSettings> SetNetworkSettingsAsync(NetworkSettings settings) =>
+        _worker.RunAsync(device => device.SetNetworkSettings(settings));
+
+    /// <summary>
+    /// Applies the network settings in RAM (<paramref name="save"/>: and saves the whole user data, up to about
+    /// 4 s). When they differ from the ones in use and the link is Ethernet, the link breaks after the response:
+    /// the program opens a link for the new settings and tries until the device answers there with the new
+    /// settings in use, unlocks again in Admin Mode, and goes on with that link. Requests and the status read
+    /// wait meanwhile.
+    /// </summary>
+    /// <exception cref="DeviceException">The apply or the save itself failed; nothing changed for the link.</exception>
+    /// <exception cref="NetworkReconnectException">The device did not answer with the new settings in time. The
+    /// connection is over: later requests fail, and <see cref="LinkLost"/> is not raised.</exception>
+    public Task<NetworkApplyResult> ApplyNetworkAsync(bool save) => _worker.RunAsync(device =>
+    {
+        NetworkState before = ReadNetwork(device);
+        bool breaks = before.Status.Pending && Link is EthernetLink;
+        try
+        {
+            if (save)
+            {
+                device.SaveNetworkSettings();
+            }
+            else
+            {
+                device.ApplyNetworkSettings();
+            }
+        }
+        catch (DeviceException ex) when (breaks && ex.IsLinkLoss)
+        {
+            // The response did not arrive although the link had to break anyway: the device may have applied the
+            // settings. Whether it did shows at the new link.
+        }
+
+        if (!breaks)
+        {
+            return new NetworkApplyResult(NetworkApplyOutcome.LinkKept, Link, ReadNetwork(device));
+        }
+
+        EthernetLink newLink = before.InRam.ToLink();
+        NetworkState after = Reconnect(newLink, before.InRam);
+        return new NetworkApplyResult(NetworkApplyOutcome.Reconnected, newLink, after);
     });
 
     /// <summary>Saves the user data of the device (Plan D28). Takes up to about 4 s.</summary>
@@ -505,6 +610,117 @@ public sealed class DeviceSession : IDisposable
     {
         _worker.Dispose();
         _device.Dispose();
+        ForgetKey();
+    }
+
+    private void ForgetKey()
+    {
+        byte[]? key = Interlocked.Exchange(ref _key, null);
+        if (key is not null)
+        {
+            Array.Clear(key);
+        }
+    }
+
+    private static NetworkState ReadNetwork(IControlDevice device) => new(device.GetNetworkSettings(), device.GetNetworkStatus());
+
+    /// <summary>
+    /// Runs on the worker thread after changed settings were applied over Ethernet: opens the new link and asks
+    /// until the device answers there with the new settings in use. A device that still answers with the old
+    /// settings pending has not applied them yet and is asked again.
+    /// </summary>
+    private NetworkState Reconnect(EthernetLink newLink, NetworkSettings expected)
+    {
+        if (_connector is null)
+        {
+            _worker.GiveUp();
+            ForgetKey();
+            throw new NetworkReconnectException(newLink, "This session cannot open a link again.");
+        }
+
+        long deadline = Environment.TickCount64 + (long)_options.ReconnectTimeout.TotalMilliseconds;
+        Exception? last = null;
+        while (true)
+        {
+            IControlDevice? candidate = null;
+            try
+            {
+                candidate = _connector.Open(newLink);
+                if (_trace is not null)
+                {
+                    candidate.Trace += _trace;
+                }
+
+                candidate.GetVersion();
+                NetworkState state = ReadNetwork(candidate);
+                if (!state.Status.Pending && state.Status.InUse == expected)
+                {
+                    Adopt(candidate, newLink);
+                    return state;
+                }
+
+                last = new DeviceException(DeviceFailure.Response, 0, "The device has not applied the new network settings yet.");
+            }
+            catch (Exception ex) when (ex is DeviceException or LinkOpenException)
+            {
+                last = ex;
+            }
+
+            if (candidate is not null && !ReferenceEquals(candidate, _device))
+            {
+                candidate.Dispose();
+            }
+
+            if (Environment.TickCount64 >= deadline)
+            {
+                break;
+            }
+
+            Thread.Sleep(_options.ReconnectRetryDelay);
+        }
+
+        _worker.GiveUp();
+        ForgetKey();
+        throw new NetworkReconnectException(
+            newLink, $"The device did not answer at {newLink.DisplayName} within {_options.ReconnectTimeout.TotalSeconds:0} s.", last);
+    }
+
+    /// <summary>Goes on with the new link: checks that it is the same device, unlocks again in Admin Mode and hands
+    /// the device object to the worker. Throws when the device there is another one or refuses the key.</summary>
+    private void Adopt(IControlDevice candidate, EthernetLink newLink)
+    {
+        if (Info is not null)
+        {
+            DeviceInfo info = candidate.GetDeviceInfo();
+            if (info.SerialNumber != Info.SerialNumber || info.ModelName != Info.ModelName)
+            {
+                throw new DeviceException(
+                    DeviceFailure.Response, 0, $"Another device answers at {newLink.DisplayName} ({info.ModelName}, {info.SerialNumber}).");
+            }
+        }
+
+        // A new Ethernet link starts with the administrator area locked (Plan section 4.3).
+        byte[]? key = _key;
+        if (Mode == AccessMode.Admin)
+        {
+            if (key is null)
+            {
+                throw new DeviceException(DeviceFailure.Response, 0, "The key of this session is gone; the device cannot be unlocked again.");
+            }
+
+            candidate.Unlock(key);
+        }
+
+        IControlDevice old = _device;
+        _device = candidate;
+        _worker.ReplaceDevice(candidate);
+        Link = newLink;
+        if (!ReferenceEquals(old, candidate))
+        {
+            old.Dispose();
+        }
+
+        LinkChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>A set command enters the Continuous mode and an output follows its request a little later: read the
@@ -611,9 +827,12 @@ public sealed class SessionConnector(IDeviceConnector connector, SessionOptions?
         }
 
         var protocolLog = new LogBuffer<ProtocolLogEntry>(_options.ProtocolLogCapacity);
+        EventHandler<DeviceTraceEventArgs>? trace = null;
         if (mode == AccessMode.Admin)
         {
-            device.Trace += (_, e) => protocolLog.Add(new ProtocolLogEntry(e.Timestamp, e.Kind, e.Data));
+            // The same handler goes to a link that is opened again later (Instruction v00.03.02).
+            trace = (_, e) => protocolLog.Add(new ProtocolLogEntry(e.Timestamp, e.Kind, e.Data));
+            device.Trace += trace;
         }
 
         ConnectResult result;
@@ -657,7 +876,7 @@ public sealed class SessionConnector(IDeviceConnector connector, SessionOptions?
         return new ConnectOutcome
         {
             Result = result,
-            Session = new DeviceSession(device, link, result, initial, protocolLog, _options),
+            Session = new DeviceSession(device, link, result, initial, protocolLog, _options, connector, key, trace),
         };
     }
 }

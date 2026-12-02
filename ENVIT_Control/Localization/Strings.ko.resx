@@ -169,4 +169,5 @@ Recovery 상태의 Device는 Master Key만 받습니다.</value></data>
   <data name="Msg_TriggerReadFailed" xml:space="preserve"><value>{0}: 설정을 읽을 수 없습니다({1}).</value></data>
   <data name="Trig_Read" xml:space="preserve"><value>읽기</value></data>
   <data name="Trig_ReadToolTip" xml:space="preserve"><value>이 Output의 현재 설정을 Device에서 읽어 보입니다. 아직 적용하지 않은 값은 읽은 값으로 바뀝니다.</value></data>
+  <data name="Msg_Reconnected" xml:space="preserve"><value>{0}(으)로 다시 연결했습니다.</value></data>
 </root>

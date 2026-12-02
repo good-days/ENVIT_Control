@@ -127,6 +127,9 @@ public static class StringKeys
     public const string MsgTriggerRead = "Msg_TriggerRead";
     public const string MsgTriggerReadFailed = "Msg_TriggerReadFailed";
 
+    // Reconnect after changed network settings (v00.03.02). {0} = link name.
+    public const string MsgReconnected = "Msg_Reconnected";
+
     /// <summary>Keys bound in XAML with {l:Tr ...}.</summary>
     public static IReadOnlyList<string> XamlOnly { get; } =
     [

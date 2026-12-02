@@ -14,7 +14,7 @@ public sealed class DeviceWorker : IDisposable
 {
     public const int DefaultLinkLossThreshold = 3;
 
-    private readonly IControlDevice _device;
+    private IControlDevice _device;
     private readonly object _gate = new();
     private readonly Queue<IWork> _queue = new();
     private readonly Thread _thread;
@@ -84,6 +84,40 @@ public sealed class DeviceWorker : IDisposable
             request(device);
             return true;
         });
+    }
+
+    /// <summary>
+    /// From now on the requests go to another device object: the link was opened again (Instruction v00.03.02).
+    /// Called from a request while it runs on the worker thread, so no other request is on its way; the caller
+    /// disposes the old object. The count of unanswered requests starts again.
+    /// </summary>
+    public void ReplaceDevice(IControlDevice device)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        if (Thread.CurrentThread != _thread)
+        {
+            throw new InvalidOperationException("The device is replaced from a request on the worker thread.");
+        }
+
+        lock (_gate)
+        {
+            _device = device;
+            _losses = 0;
+        }
+    }
+
+    /// <summary>
+    /// Gives the link up without waiting for unanswered requests: polling stops and requests fail at once.
+    /// <see cref="LinkLost"/> is not raised; the caller tells what happened.
+    /// </summary>
+    public void GiveUp()
+    {
+        lock (_gate)
+        {
+            _linkLost = true;
+            FailWaiting();
+            Monitor.PulseAll(_gate);
+        }
     }
 
     /// <summary>Starts or replaces the polling request. The first run is one interval from now.</summary>

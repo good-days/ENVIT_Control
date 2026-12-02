@@ -162,6 +162,17 @@ public sealed class ConnectionSettingsStore(string path)
         return settings;
     }
 
+    /// <summary>
+    /// Makes <paramref name="link"/> the link the Connection Window starts with: the program reached the device
+    /// there after changed network settings (Plan D24, section 7.3). The other values of the file stay. Returns
+    /// false when the file could not be written.
+    /// </summary>
+    public bool Remember(LinkSettings link)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        return Save(Load(out _).With(link));
+    }
+
     /// <summary>Writes the file. Returns false when it could not be written; the program goes on without it.</summary>
     public bool Save(ConnectionSettings settings)
     {

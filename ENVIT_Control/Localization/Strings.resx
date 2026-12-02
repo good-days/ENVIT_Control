@@ -169,4 +169,5 @@ Saved: network settings, PSU targets, brightness, calibration, output restore se
   <data name="Msg_TriggerReadFailed" xml:space="preserve"><value>{0}: the settings could not be read ({1}).</value></data>
   <data name="Trig_Read" xml:space="preserve"><value>Read</value></data>
   <data name="Trig_ReadToolTip" xml:space="preserve"><value>Reads the present settings of this output from the device and shows them. Settings that wait for Apply are replaced.</value></data>
+  <data name="Msg_Reconnected" xml:space="preserve"><value>Connected again over {0}.</value></data>
 </root>

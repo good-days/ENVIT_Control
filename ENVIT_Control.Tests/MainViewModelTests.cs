@@ -42,6 +42,34 @@ public sealed class MainViewModelTests : IDisposable
         return viewModel;
     }
 
+    // ---- a link that changes (Instruction v00.03.02) ----
+
+    [Fact]
+    public async Task LinkChanged_ShowsTheNewLinkAndWritesAMessage()
+    {
+        var device = SimulatedDevice.Provisioned();
+        var udp = new EthernetLink(EthernetProtocol.Udp, System.Net.IPAddress.Parse("192.168.0.100"), 1000);
+        var options = new SessionOptions { ReconnectTimeout = TimeSpan.FromSeconds(2), ReconnectRetryDelay = TimeSpan.FromMilliseconds(5) };
+        DeviceSession session = new SessionConnector(new FakeConnector(device.Open), options).Connect(udp, AccessMode.User).Session!;
+        var vm = new MainViewModel(session, _dialogs, action => action());
+        _cleanup.Add(vm);
+        _cleanup.Add(session);
+        Assert.Equal("UDP 192.168.0.100:1000", vm.LinkText);
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        await session.SetNetworkSettingsAsync(new NetworkSettings(
+            EthernetProtocol.Tcp, 1001, System.Net.IPAddress.Parse("192.168.0.101"), System.Net.IPAddress.Parse("255.255.255.0"), System.Net.IPAddress.Any))
+            .WaitAsync(TimeSpan.FromSeconds(5));
+        NetworkApplyResult result = await session.ApplyNetworkAsync(save: false).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(NetworkApplyOutcome.Reconnected, result.Outcome);
+        Assert.Equal("TCP 192.168.0.101:1001", vm.LinkText);
+        Assert.Contains(nameof(MainViewModel.LinkText), changed);
+        Assert.Equal("Connected again over TCP 192.168.0.101:1001.", vm.Messages[^1].Text);
+        Assert.Empty(_dialogs.Notices);         // not a lost link
+    }
+
     // ---- what the frame shows ----
 
     [Fact]

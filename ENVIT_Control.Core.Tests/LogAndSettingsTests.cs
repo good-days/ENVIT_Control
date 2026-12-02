@@ -61,6 +61,32 @@ public sealed class LogAndSettingsTests : IDisposable
     // ---- settings ----
 
     [Fact]
+    public void Settings_Remember_MakesTheLinkTheOneToStartWithAndKeepsTheRest()
+    {
+        var store = new ConnectionSettingsStore(SettingsPath);
+        Assert.True(store.Save(new ConnectionSettings { Kind = LinkKind.Udp, SerialPort = "COM3", Address = "192.168.0.100", Port = 1000 }));
+
+        // The program reached the device again at another address and in TCP mode (Instruction v00.03.02).
+        Assert.True(store.Remember(new EthernetLink(EthernetProtocol.Tcp, System.Net.IPAddress.Parse("10.0.0.5"), 5000)));
+
+        ConnectionSettings read = store.Load(out SettingsLoadStatus status);
+        Assert.Equal(SettingsLoadStatus.Loaded, status);
+        Assert.Equal(new ConnectionSettings { Kind = LinkKind.Tcp, SerialPort = "COM3", Address = "10.0.0.5", Port = 5000 }, read);
+    }
+
+    [Fact]
+    public void Settings_Remember_WithoutAFile_WritesOne()
+    {
+        var store = new ConnectionSettingsStore(SettingsPath);
+
+        Assert.True(store.Remember(new EthernetLink(EthernetProtocol.Udp, System.Net.IPAddress.Parse("192.168.0.101"), 1001)));
+
+        ConnectionSettings read = store.Load(out SettingsLoadStatus status);
+        Assert.Equal(SettingsLoadStatus.Loaded, status);
+        Assert.Equal((LinkKind.Udp, "192.168.0.101", 1001, string.Empty), (read.Kind, read.Address, read.Port, read.SerialPort));
+    }
+
+    [Fact]
     public void Settings_Defaults()
     {
         ConnectionSettings d = ConnectionSettings.Default;

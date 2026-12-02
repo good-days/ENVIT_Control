@@ -56,8 +56,14 @@ public partial class App : Application
         // Events of the session come from the worker thread: the view model gets a way to the UI thread.
         var viewModel = new MainViewModel(session, _dialogs, action => Dispatcher.BeginInvoke(action));
         var window = new MainWindow(viewModel);
+
+        // The Connection Window starts with the link that works now (Plan D24). Worker thread; a file that cannot
+        // be written does not stop the program.
+        EventHandler remember = (_, _) => _settings.Remember(session.Link);
+        session.LinkChanged += remember;
         window.Closed += async (_, _) =>
         {
+            session.LinkChanged -= remember;
             viewModel.Dispose();
             try
             {
