@@ -8,7 +8,7 @@
         Icon="/ENVIT_Control;component/Assets/icon.png"
         Style="{StaticResource Window.Base}"
         WindowStartupLocation="CenterScreen"
-        Width="1040" Height="840" MinWidth="900" MinHeight="560">
+        Width="1040" Height="800" MinWidth="900" MinHeight="560">
     <!-- Main Window frame (Plan section 7.2, UI draft slides 2 and 3). The areas are built from the channel counts
          and modes the device answered; the controls of each area come with its phase (Plan section 11). -->
     <Window.Resources>
@@ -151,11 +151,11 @@
             </Border>
         </DataTemplate>
 
-        <!-- A setting that waits for Apply (Plan D31): its name and its box are marked. The Tag carries the state. -->
+        <!-- A setting that waits for Apply (Plan D31): its box is marked. The Tag carries the state. -->
         <Style x:Key="Setting.Label" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11" />
             <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
-            <Setter Property="Margin" Value="0,0,0,1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
             <Style.Triggers>
                 <Trigger Property="Tag" Value="{x:Static vm:EditState.Edited}">
                     <Setter Property="Foreground" Value="{StaticResource Brush.Accent}" />
@@ -182,78 +182,106 @@
             </Style.Triggers>
         </Style>
 
+        <!-- A selection box that waits for Apply: a line under it. -->
+        <Style x:Key="Setting.Mark" TargetType="Border">
+            <Setter Property="BorderThickness" Value="0,0,0,2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Style.Triggers>
+                <Trigger Property="Tag" Value="{x:Static vm:EditState.Edited}">
+                    <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Cells of the Trigger Output table (Plan D33): the header row and the name of an output. -->
+        <Style x:Key="Table.Head" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Brush.Header}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Brush.CardBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="Padding" Value="3,3" />
+            <Setter Property="MinHeight" Value="24" />
+        </Style>
+
+        <Style x:Key="Table.HeadText" TargetType="TextBlock">
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+
         <!-- A counter of a Trigger Output: its name and the number the device answered. -->
         <Style x:Key="Counter.Text" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11" />
             <Setter Property="Margin" Value="0,0,10,2" />
         </Style>
 
-        <!-- One Trigger Output: name, On button; source and retrigger; delay and pulse; burst and Apply; counters.
-             The On button is sent at once, the other settings with Apply (Plan D30, D31). -->
-        <DataTemplate x:Key="Trigger.Output">
-            <StackPanel Margin="0,0,10,0">
-                <DockPanel LastChildFill="False">
-                    <TextBlock DockPanel.Dock="Left" Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <!-- What the settings in use lead to, for example a burst longer than the trigger period. -->
-                    <Border DockPanel.Dock="Left" Width="16" Height="16" CornerRadius="8" Margin="6,0,0,0" VerticalAlignment="Center"
-                            Background="{StaticResource Brush.Warning}" ToolTip="{Binding Notice}"
-                            Visibility="{Binding HasNotice, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="!" Foreground="{StaticResource Brush.OnPrimary}" FontWeight="Bold" FontSize="11"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Switch}" Content="{l:Tr Main_OutputOn}"
-                            Command="{Binding ToggleOutputCommand}" />
-                </DockPanel>
-                <Grid Margin="0,4,0,0">
+        <!-- One Trigger Output: a row of the table (Plan D33). Name, On button, source, delay, pulse, burst, Revert
+             and Apply. The On button is sent at once, the other settings with Apply (Plan D30 to D32). In Admin
+             Mode a second line has the retrigger setting and the Trigger State. The columns are the ones of the
+             header row; the automatic ones share their width with it. -->
+        <DataTemplate x:Key="Trigger.Row">
+            <StackPanel Margin="0,4,0,0">
+                <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1*" />
-                        <ColumnDefinition Width="6" />
-                        <ColumnDefinition Width="1*" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="TriggerName" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="TriggerOn" />
+                        <ColumnDefinition Width="12*" />
+                        <ColumnDefinition Width="11*" />
+                        <ColumnDefinition Width="11*" />
+                        <ColumnDefinition Width="9*" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="TriggerButtons" />
                     </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <StackPanel Grid.Row="0" Grid.Column="0">
-                        <TextBlock Text="{l:Tr Trig_Source}" Style="{StaticResource Setting.Label}" Tag="{Binding SourceState}" />
-                        <ComboBox ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}" DisplayMemberPath="Label" Height="24" />
-                    </StackPanel>
-                    <StackPanel Grid.Row="0" Grid.Column="2">
-                        <TextBlock Text="{l:Tr Trig_Retrigger}" Style="{StaticResource Setting.Label}" Tag="{Binding RetriggerState}" />
-                        <ComboBox ItemsSource="{Binding Retriggers}" SelectedItem="{Binding Retrigger}" DisplayMemberPath="Label" Height="24" />
-                    </StackPanel>
-                    <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,4,0,0">
-                        <TextBlock Text="{l:Tr Trig_Delay}" Style="{StaticResource Setting.Label}" Tag="{Binding DelayState}" />
-                        <TextBox Style="{StaticResource Setting.Number}" Tag="{Binding DelayState}" ToolTip="{l:Tr Trig_DelayToolTip}"
-                                 Text="{Binding DelayText, UpdateSourceTrigger=PropertyChanged}"
-                                 PreviewTextInput="OnDecimalInput" GotKeyboardFocus="OnNumberFocus" />
-                    </StackPanel>
-                    <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,4,0,0">
-                        <TextBlock Text="{l:Tr Trig_Pulse}" Style="{StaticResource Setting.Label}" Tag="{Binding PulseState}" />
-                        <TextBox Style="{StaticResource Setting.Number}" Tag="{Binding PulseState}" ToolTip="{l:Tr Trig_PulseToolTip}"
-                                 Text="{Binding PulseText, UpdateSourceTrigger=PropertyChanged}"
-                                 PreviewTextInput="OnDecimalInput" GotKeyboardFocus="OnNumberFocus" />
-                    </StackPanel>
-                    <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,4,0,0">
-                        <TextBlock Text="{l:Tr Trig_Burst}" Style="{StaticResource Setting.Label}" Tag="{Binding BurstState}" />
-                        <TextBox Style="{StaticResource Setting.Number}" Tag="{Binding BurstState}" ToolTip="{l:Tr Trig_BurstToolTip}"
-                                 Text="{Binding BurstText, UpdateSourceTrigger=PropertyChanged}"
-                                 PreviewTextInput="OnNumberInput" GotKeyboardFocus="OnNumberFocus" />
-                    </StackPanel>
-                    <UniformGrid Grid.Row="2" Grid.Column="2" Rows="1" VerticalAlignment="Bottom">
+                    <Border Grid.Column="0" Style="{StaticResource Table.Head}">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <!-- What the settings in use lead to, for example a burst longer than the trigger period. -->
+                            <Border Width="16" Height="16" CornerRadius="8" Margin="5,0,0,0" VerticalAlignment="Center"
+                                    Background="{StaticResource Brush.Warning}" ToolTip="{Binding Notice}"
+                                    Visibility="{Binding HasNotice, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="!" Foreground="{StaticResource Brush.OnPrimary}" FontWeight="Bold" FontSize="11"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                    <Button Grid.Column="1" Style="{StaticResource Button.Switch}" Content="{l:Tr Main_OutputOn}"
+                            Command="{Binding ToggleOutputCommand}" Margin="0,0,4,0" HorizontalAlignment="Stretch" />
+                    <Border Grid.Column="2" Style="{StaticResource Setting.Mark}" Tag="{Binding SourceState}" Margin="0,0,4,0">
+                        <ComboBox ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}" DisplayMemberPath="Label" Height="22" />
+                    </Border>
+                    <TextBox Grid.Column="3" Style="{StaticResource Setting.Number}" Tag="{Binding DelayState}" Margin="0,0,4,0"
+                             ToolTip="{l:Tr Trig_DelayToolTip}" Text="{Binding DelayText, UpdateSourceTrigger=PropertyChanged}"
+                             PreviewTextInput="OnDecimalInput" GotKeyboardFocus="OnNumberFocus" />
+                    <TextBox Grid.Column="4" Style="{StaticResource Setting.Number}" Tag="{Binding PulseState}" Margin="0,0,4,0"
+                             ToolTip="{l:Tr Trig_PulseToolTip}" Text="{Binding PulseText, UpdateSourceTrigger=PropertyChanged}"
+                             PreviewTextInput="OnDecimalInput" GotKeyboardFocus="OnNumberFocus" />
+                    <TextBox Grid.Column="5" Style="{StaticResource Setting.Number}" Tag="{Binding BurstState}" Margin="0,0,4,0"
+                             ToolTip="{l:Tr Trig_BurstToolTip}" Text="{Binding BurstText, UpdateSourceTrigger=PropertyChanged}"
+                             PreviewTextInput="OnNumberInput" GotKeyboardFocus="OnNumberFocus" />
+                    <StackPanel Grid.Column="6" Orientation="Horizontal">
                         <Button Style="{StaticResource Button.Base}" Content="{l:Tr Trig_Revert}" ToolTip="{l:Tr Trig_RevertToolTip}"
-                                Command="{Binding RevertCommand}" MinHeight="24" Padding="4,1" Margin="0,0,2,0" />
+                                Command="{Binding RevertCommand}" MinHeight="24" Padding="6,1" Margin="0,0,4,0" />
                         <Button Style="{StaticResource Button.Primary}" Content="{l:Tr Trig_Apply}" ToolTip="{l:Tr Trig_ApplyToolTip}"
-                                Command="{Binding ApplyCommand}" MinHeight="24" Padding="4,1" Margin="2,0,0,0" />
-                    </UniformGrid>
+                                Command="{Binding ApplyCommand}" MinHeight="24" Padding="8,1" />
+                    </StackPanel>
                 </Grid>
-                <!-- Counters as the device answers them: read while the output is on (Plan section 5.3). -->
-                <DockPanel Margin="0,6,0,0">
+                <!-- Admin Mode only (Plan D33): the retrigger setting, sent with Apply like the row, and the Trigger
+                     State as the device answers it. -->
+                <DockPanel Margin="0,4,0,2" Visibility="{Binding ShowsState, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Top"
+                                Visibility="{Binding ShowsRetrigger, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{l:Tr Trig_Retrigger}" Style="{StaticResource Setting.Label}" Tag="{Binding RetriggerState}"
+                                   Margin="2,0,6,0" />
+                        <Border Style="{StaticResource Setting.Mark}" Tag="{Binding RetriggerState}">
+                            <ComboBox ItemsSource="{Binding Retriggers}" SelectedItem="{Binding Retrigger}" DisplayMemberPath="Label"
+                                      Height="22" MinWidth="86" />
+                        </Border>
+                    </StackPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource Button.Base}" Content="{l:Tr Trig_Clear}"
                             ToolTip="{l:Tr Trig_ClearToolTip}" Command="{Binding ClearCountersCommand}"
                             MinHeight="20" Padding="6,0" FontSize="11" Margin="4,0,0,0" VerticalAlignment="Top" />
-                    <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Margin="0,2,6,0" VerticalAlignment="Top"
+                    <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Margin="12,5,6,0" VerticalAlignment="Top"
                              ToolTip="{l:Tr Trig_BusyToolTip}">
                         <Ellipse.Style>
                             <Style TargetType="Ellipse">
@@ -268,7 +296,7 @@
                             </Style>
                         </Ellipse.Style>
                     </Ellipse>
-                    <WrapPanel>
+                    <WrapPanel Margin="0,3,0,0">
                         <TextBlock Style="{StaticResource Counter.Text}" ToolTip="{l:Tr Trig_FireToolTip}">
                             <Run Text="{l:Tr Trig_Fire}" Foreground="{StaticResource Brush.TextMuted}" /><Run Text=" " /><Run Text="{Binding Counters.Fire, Mode=OneWay}" />
                         </TextBlock>
@@ -301,10 +329,6 @@
                 </DockPanel>
             </StackPanel>
         </DataTemplate>
-
-        <ItemsPanelTemplate x:Key="Trigger.Columns">
-            <UniformGrid Rows="1" />
-        </ItemsPanelTemplate>
 
         <ItemsPanelTemplate x:Key="Slot.Wrap">
             <WrapPanel />
@@ -419,9 +443,9 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="2*" MinHeight="96" />
+                <RowDefinition Height="6*" MinHeight="96" />
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="3*" MinHeight="150" />
+                <RowDefinition Height="11*" MinHeight="150" />
             </Grid.RowDefinitions>
 
             <!-- Recovery mode: only the firmware update, in the Configuration Window (Plan D8). -->
@@ -469,11 +493,41 @@
                 </HeaderedContentControl>
                 <HeaderedContentControl x:Name="TriggerOutputArea" Grid.Column="2" Style="{StaticResource Area.Box}" Header="{l:Tr Main_TriggerOutput}"
                                         IsEnabled="{Binding Features.TriggerOutput}">
-                    <!-- One column per Trigger Output of the device (Plan D9, D30, D31). -->
+                    <!-- A table with one row per Trigger Output of the device (Plan D9, D30 to D33). -->
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <ItemsControl x:Name="TriggerOutputChannels" ItemsSource="{Binding TriggerOutput.Outputs}"
-                                      ItemTemplate="{StaticResource Trigger.Output}" ItemsPanel="{StaticResource Trigger.Columns}"
-                                      Focusable="False" />
+                        <StackPanel x:Name="TriggerOutputTable" Grid.IsSharedSizeScope="True">
+                            <Grid x:Name="TriggerOutputHeader">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="TriggerName" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="TriggerOn" />
+                                    <ColumnDefinition Width="12*" />
+                                    <ColumnDefinition Width="11*" />
+                                    <ColumnDefinition Width="11*" />
+                                    <ColumnDefinition Width="9*" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="TriggerButtons" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Style="{StaticResource Table.Head}">
+                                    <TextBlock Text="{l:Tr Trig_Output}" Style="{StaticResource Table.HeadText}" />
+                                </Border>
+                                <Border Grid.Column="1" Style="{StaticResource Table.Head}">
+                                    <TextBlock Text="{l:Tr Trig_OnOff}" Style="{StaticResource Table.HeadText}" />
+                                </Border>
+                                <Border Grid.Column="2" Style="{StaticResource Table.Head}">
+                                    <TextBlock Text="{l:Tr Trig_Source}" Style="{StaticResource Table.HeadText}" />
+                                </Border>
+                                <Border Grid.Column="3" Style="{StaticResource Table.Head}">
+                                    <TextBlock Text="{l:Tr Trig_Delay}" Style="{StaticResource Table.HeadText}" />
+                                </Border>
+                                <Border Grid.Column="4" Style="{StaticResource Table.Head}">
+                                    <TextBlock Text="{l:Tr Trig_Pulse}" Style="{StaticResource Table.HeadText}" />
+                                </Border>
+                                <Border Grid.Column="5" Style="{StaticResource Table.Head}">
+                                    <TextBlock Text="{l:Tr Trig_Burst}" Style="{StaticResource Table.HeadText}" />
+                                </Border>
+                            </Grid>
+                            <ItemsControl x:Name="TriggerOutputChannels" ItemsSource="{Binding TriggerOutput.Outputs}"
+                                          ItemTemplate="{StaticResource Trigger.Row}" Focusable="False" />
+                        </StackPanel>
                     </ScrollViewer>
                 </HeaderedContentControl>
             </Grid>

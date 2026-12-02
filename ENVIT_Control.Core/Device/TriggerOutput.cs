@@ -40,6 +40,12 @@ public sealed record TriggerOutputSettings(int Output, bool On, int Source, Retr
     /// <summary>Largest delay, pulse and burst: 16 bits on the wire.</summary>
     public const int ValueMax = 65535;
 
+    /// <summary>
+    /// Largest delay and pulse the program lets the user set: 1 ms (Plan D32). The device takes up to
+    /// <see cref="ValueMax"/>; a larger value it has already is shown, a new one stays within this limit.
+    /// </summary>
+    public const int TimeLimit = 10_000;
+
     /// <summary>Ticks of the device in one microsecond.</summary>
     public const int TicksPerMicrosecond = 10;
 

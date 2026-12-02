@@ -456,14 +456,26 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
 
                 // The header with the box leaves the Trigger Output area without a scroll bar.
                 Assert.Equal(0, Descendants<ScrollViewer>(view.TriggerOutputArea).First().ScrollableHeight);
+                Assert.Equal(0, Descendants<ScrollViewer>(view.ContinuousArea).First().ScrollableHeight);       // four LED channels fit too
             },
             "MainWindow_InternalTrigger_" + mode);
     }
 
-    // ---- Trigger Output area (Plan D30, D31, Instruction v00.02.02) ----
+    // ---- Trigger Output area: a table, one row per output (Plan D30 to D33, Instruction v00.02.05) ----
+
+    private static List<FrameworkElement> TriggerRows(MainWindow view) =>
+        [.. Enumerable.Range(0, view.TriggerOutputChannels.Items.Count)
+            .Select(i => (FrameworkElement)view.TriggerOutputChannels.ItemContainerGenerator.ContainerFromIndex(i))];
+
+    /// <summary>What a row shows: a part that is collapsed for the mode is in the tree and not on the screen.</summary>
+    private static List<T> Shown<T>(DependencyObject root)
+        where T : UIElement => [.. Descendants<T>(root).Where(e => e.IsVisible)];
+
+    private static double Left(FrameworkElement element, FrameworkElement relativeTo) =>
+        element.TranslatePoint(new Point(0, 0), relativeTo).X;
 
     [Fact]
-    public void MainWindow_TriggerOutput_ShowsTheSettingsAndMarksWhatWaitsForApply()
+    public void MainWindow_TriggerOutput_UserMode_IsATableWithoutRetriggerAndState()
     {
         var device = SimulatedDevice.Provisioned();
         device.PresetTrigger(new TriggerOutputSettings(1, true, 0, RetriggerMode.Ignore, 255, 1000, 7));
@@ -476,21 +488,35 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
             {
                 var view = (MainWindow)window;
                 Assert.True(view.TriggerOutputArea.IsEnabled);
-                var columns = Enumerable.Range(0, view.TriggerOutputChannels.Items.Count)
-                    .Select(i => (FrameworkElement)view.TriggerOutputChannels.ItemContainerGenerator.ContainerFromIndex(i))
-                    .ToList();
-                Assert.Equal(2, columns.Count);
-                Assert.Equal(columns[0].ActualWidth, columns[1].ActualWidth, 1.0);
 
-                // OUT 2 as the device has it: delay, pulse, burst; source and retrigger.
-                List<TextBox> boxes = [.. Descendants<TextBox>(columns[1])];
+                // The header row and one row per output.
+                List<TextBlock> heads = [.. Descendants<TextBlock>(view.TriggerOutputHeader)];
+                Assert.Equal(["Output", "On / Off", "Source", "Delay (µs)", "Pulse (µs)", "Burst"], heads.Select(h => h.Text));
+                List<FrameworkElement> rows = TriggerRows(view);
+                Assert.Equal(2, rows.Count);
+                Assert.True(rows[1].TranslatePoint(new Point(0, 0), view).Y > rows[0].TranslatePoint(new Point(0, 0), view).Y);
+
+                // OUT 2 as the device has it. Retrigger and the Trigger State are not on the screen (Plan D33).
+                List<TextBox> boxes = Shown<TextBox>(rows[1]);
                 Assert.Equal(["25.5", "100.0", "7"], boxes.Select(b => b.Text));
-                List<ComboBox> choices = [.. Descendants<ComboBox>(columns[1])];
-                Assert.Equal(["Internal", "Ignore"], choices.Select(c => ((dynamic)c.SelectedItem).Label as string));
-                List<Button> buttons = [.. Descendants<Button>(columns[1])];
-                Assert.Equal(4, buttons.Count);                                 // On, Revert, Apply, Clear
-                Assert.Equal([true, false, false, true], buttons.Select(b => b.IsEnabled));
+                List<ComboBox> choices = Shown<ComboBox>(rows[1]);
+                Assert.Equal(["Internal"], choices.Select(c => ((dynamic)c.SelectedItem).Label as string));
+                List<Button> buttons = Shown<Button>(rows[1]);
+                Assert.Equal(3, buttons.Count);                                 // On, Revert, Apply
+                Assert.Equal([true, false, false], buttons.Select(b => b.IsEnabled));
+                Assert.Empty(Shown<WrapPanel>(rows[1]));
+                Assert.Empty(Shown<Ellipse>(rows[1]));
                 Assert.All(boxes, b => Assert.Equal(EditState.Same, b.Tag));
+                Assert.DoesNotContain("GetTriggerCounters", device.Calls);
+
+                // The cells of a row stand under their header.
+                var cells = new FrameworkElement[] { buttons[0], choices[0], boxes[0], boxes[1], boxes[2] };
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    var head = (FrameworkElement)VisualTreeHelper.GetParent(heads[i + 1]);
+                    Assert.InRange(Left(cells[i], view) - Left(head, view), -1.0, 3.0);
+                    Assert.Equal(Left(cells[i], view), Left(i == 0 ? Shown<Button>(rows[0])[0] : i == 1 ? Shown<ComboBox>(rows[0])[0] : Shown<TextBox>(rows[0])[i - 2], view), 0.5);
+                }
 
                 // Typing in a box marks it and enables Apply and Revert; the device is not asked.
                 int calls = device.Calls.Count;
@@ -502,28 +528,76 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.Equal([EditState.Edited, EditState.Same, EditState.Invalid], boxes.Select(b => b.Tag));
                 Assert.Same(view.FindResource("Brush.Edited"), boxes[0].Background);
                 Assert.Same(view.FindResource("Brush.Danger"), boxes[2].BorderBrush);
-                Assert.Equal([true, true, false, true], buttons.Select(b => b.IsEnabled)); // a value that is not valid: no Apply
+                Assert.Equal([true, true, false], buttons.Select(b => b.IsEnabled));       // a value that is not valid: no Apply
                 boxes[2].Text = "7";
                 WpfHost.Settle();
-                Assert.Equal([true, true, true, true], buttons.Select(b => b.IsEnabled));
+                Assert.Equal([true, true, true], buttons.Select(b => b.IsEnabled));
+
+                // More than 1 ms is not a value to set (Plan D32).
+                boxes[1].Text = "1000.1";
+                WpfHost.Settle();
+                Assert.Equal(EditState.Invalid, boxes[1].Tag);
+                Assert.False(buttons[2].IsEnabled);
+                boxes[1].Text = "1000";
+                WpfHost.Settle();
+                Assert.Equal(EditState.Edited, boxes[1].Tag);
+                Assert.True(buttons[2].IsEnabled);
                 Assert.Equal(calls, device.Calls.Count);
 
-                // Counters of the device (Instruction v00.02.03): name and number, Late in red when it is not 0.
-                string CountersOf(int column) => string.Join(" | ", Descendants<WrapPanel>(columns[column]).Single().Children
+                // The area fits without a scroll bar in the window as it opens.
+                Assert.Equal(0, Descendants<ScrollViewer>(view.TriggerOutputArea).First().ScrollableHeight);
+                Assert.Equal(0, Descendants<ScrollViewer>(view.ContinuousArea).First().ScrollableHeight);       // four LED channels fit too
+            },
+            "MainWindow_TriggerOutput_User");
+    }
+
+    [Fact]
+    public void MainWindow_TriggerOutput_AdminMode_AddsRetriggerAndTheTriggerState()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.PresetTrigger(new TriggerOutputSettings(1, true, 0, RetriggerMode.Ignore, 255, 1000, 7));
+        device.PresetCounters(new TriggerOutputCounters(1, Fire: 1200, Drop: 3, Restart: 4, Done: 1190, Late: 2, Abort: 5, Busy: true));
+        MainViewModel viewModel = Session(device, AccessMode.Admin);
+
+        _host.Show(
+            () => new MainWindow(viewModel),
+            window =>
+            {
+                var view = (MainWindow)window;
+                List<FrameworkElement> rows = TriggerRows(view);
+                Assert.Equal(2, rows.Count);
+
+                // The row itself is the one of User Mode; under it stand the retrigger setting and the state.
+                Assert.Equal(["25.5", "100.0", "7"], Shown<TextBox>(rows[1]).Select(b => b.Text));
+                List<ComboBox> choices = Shown<ComboBox>(rows[1]);
+                Assert.Equal(["Internal", "Ignore"], choices.Select(c => ((dynamic)c.SelectedItem).Label as string));
+                Assert.True(choices[1].TranslatePoint(new Point(0, 0), view).Y > choices[0].TranslatePoint(new Point(0, 0), view).Y);
+                List<Button> buttons = Shown<Button>(rows[1]);
+                Assert.Equal(4, buttons.Count);                                 // On, Revert, Apply, Clear
+                Assert.Equal([true, false, false, true], buttons.Select(b => b.IsEnabled));
+
+                // Counters of the device: name and number, Late in red when it is not 0, the lamp while a burst runs.
+                string CountersOf(int row) => string.Join(" | ", Shown<WrapPanel>(rows[row]).Single().Children
                     .OfType<TextBlock>().Select(t => string.Concat(t.Inlines.OfType<System.Windows.Documents.Run>().Select(r => r.Text))));
                 Assert.Equal("Fire 0 | Done 0 | Drop 0 | Restart 0 | Abort 0 | Late 0", CountersOf(0));
                 Assert.Equal("Fire 1200 | Done 1190 | Drop 3 | Restart 4 | Abort 5 | Late 2", CountersOf(1));
-                TextBlock late = Descendants<WrapPanel>(columns[1]).Single().Children.OfType<TextBlock>().Last();
+                TextBlock late = Shown<WrapPanel>(rows[1]).Single().Children.OfType<TextBlock>().Last();
                 Assert.Same(view.FindResource("Brush.Danger"), late.Foreground);
-                Ellipse busy = Descendants<Ellipse>(columns[1]).Single();
-                Assert.Same(view.FindResource("Brush.Ok"), busy.Fill);
-                Assert.Same(view.FindResource("Brush.Disabled"), Descendants<Ellipse>(columns[0]).Single().Fill);
+                Assert.Same(view.FindResource("Brush.Ok"), Shown<Ellipse>(rows[1]).Single().Fill);
+                Assert.Same(view.FindResource("Brush.Disabled"), Shown<Ellipse>(rows[0]).Single().Fill);
 
-                // The area fits without a scroll bar in the window as it opens.
-                ScrollViewer scroll = Descendants<ScrollViewer>(view.TriggerOutputArea).First();
-                Assert.Equal(0, scroll.ScrollableHeight);
+                // Changing the retrigger setting waits for Apply like the settings of the row.
+                TriggerOutputChannelViewModel output = viewModel.TriggerOutput!.Outputs[1];
+                choices[1].SelectedItem = output.Retriggers[0];
+                WpfHost.Settle();
+                Assert.Equal(EditState.Edited, output.RetriggerState);
+                Assert.True(buttons[2].IsEnabled);
+                Assert.Empty(device.TriggerSets);
+
+                Assert.Equal(0, Descendants<ScrollViewer>(view.TriggerOutputArea).First().ScrollableHeight);
+                Assert.Equal(0, Descendants<ScrollViewer>(view.ContinuousArea).First().ScrollableHeight);       // four LED channels fit too
             },
-            "MainWindow_TriggerOutput");
+            "MainWindow_TriggerOutput_Admin");
     }
 
     /// <summary>The answers of the device arrive on the UI thread in the order of the program or in the other
@@ -535,15 +609,14 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
         device.InternalTriggerHz = 1000;
         device.PresetTrigger(new TriggerOutputSettings(0, true, 0, RetriggerMode.Restart, 10, 10, 1));
         device.PresetCounters(new TriggerOutputCounters(0, Fire: 8, Drop: 0, Restart: 0, Done: 7, Late: 0, Abort: 0, Busy: true));
-        MainViewModel viewModel = Session(device, AccessMode.User, onUiThread: true);
+        MainViewModel viewModel = Session(device, AccessMode.Admin, onUiThread: true);     // Admin Mode: the counters are read
 
         _host.Show(
             () => new MainWindow(viewModel),
             window =>
             {
                 var view = (MainWindow)window;
-                var column = (FrameworkElement)view.TriggerOutputChannels.ItemContainerGenerator.ContainerFromIndex(0);
-                List<TextBox> boxes = [.. Descendants<TextBox>(column)];
+                List<TextBox> boxes = Shown<TextBox>(TriggerRows(view)[0]);
                 TriggerOutputChannelViewModel output = viewModel.TriggerOutput!.Outputs[0];
                 int before = viewModel.Messages.Count;
 

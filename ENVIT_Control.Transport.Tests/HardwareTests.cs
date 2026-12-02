@@ -268,15 +268,16 @@ public class HardwareTests(ITestOutputHelper output)
             Assert.InRange(run.Done, run.Fire - 1, run.Fire);
             Assert.Equal((0u, 0u, 0u), (run.Drop, run.Restart, run.Late));
 
-            // A burst of 150 ms in the period of 100 ms. Restart: it starts again and never completes.
-            TriggerOutputCounters afterSet = Counted(device, burst with { On = true, Delay = 50_000, Pulse = 50_000, Burst = 15 }, index);
+            // A burst of 150 ms in the period of 100 ms, with times the program can set (1 ms, Plan D32): 75 pulses of
+            // 1 ms every 2 ms. Restart: it starts again and never completes.
+            TriggerOutputCounters afterSet = Counted(device, burst with { On = true, Delay = 10_000, Pulse = 10_000, Burst = 75 }, index);
             output.WriteLine($"long burst, Restart, 1 s: {afterSet}");
             Assert.True(afterSet.Restart >= 5, $"Restart {afterSet.Restart}");
             Assert.Equal(0u, afterSet.Done);
 
             // The same with Ignore: the triggers are dropped while it runs.
             TriggerOutputCounters ignored = Counted(
-                device, burst with { On = true, Delay = 50_000, Pulse = 50_000, Burst = 15, Retrigger = RetriggerMode.Ignore }, index);
+                device, burst with { On = true, Delay = 10_000, Pulse = 10_000, Burst = 75, Retrigger = RetriggerMode.Ignore }, index);
             output.WriteLine($"long burst, Ignore, 1 s: {ignored}");
             Assert.True(ignored.Drop >= 3, $"Drop {ignored.Drop}");
             Assert.Equal(0u, ignored.Restart);

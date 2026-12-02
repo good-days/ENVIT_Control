@@ -115,6 +115,13 @@ public partial class TriggerOutputChannelViewModel : ObservableObject
     /// <summary>The settings the device uses.</summary>
     public TriggerOutputSettings Applied => _applied;
 
+    /// <summary>True where the retrigger setting is shown: Admin Mode (Plan D33). Where it is not shown, Apply sends
+    /// the retrigger policy the device has.</summary>
+    public bool ShowsRetrigger => _owner.ShowsRetrigger;
+
+    /// <summary>True where the Trigger State (counters, burst lamp, Clear) is shown: Admin Mode (Plan D33).</summary>
+    public bool ShowsState => _owner.ShowsState;
+
     /// <summary>Internal and the trigger inputs of the device (Plan D30).</summary>
     public IReadOnlyList<ChoiceOption<int>> Sources { get; }
 
@@ -170,7 +177,7 @@ public partial class TriggerOutputChannelViewModel : ObservableObject
         }
     }
 
-    /// <summary>Delay in microseconds, 0.0 to 6553.5.</summary>
+    /// <summary>Delay in microseconds, 0.0 to 1000.0 (Plan D32).</summary>
     public string DelayText
     {
         get => _delayText;
@@ -183,7 +190,7 @@ public partial class TriggerOutputChannelViewModel : ObservableObject
         }
     }
 
-    /// <summary>Pulse in microseconds, 0.1 to 6553.5.</summary>
+    /// <summary>Pulse in microseconds, 0.1 to 1000.0 (Plan D32).</summary>
     public string PulseText
     {
         get => _pulseText;
@@ -213,9 +220,9 @@ public partial class TriggerOutputChannelViewModel : ObservableObject
 
     public EditState RetriggerState => _retrigger.Value == _applied.Retrigger ? EditState.Same : EditState.Edited;
 
-    public EditState DelayState => StateOf(TickText.TryParse(_delayText, TriggerOutputSettings.DelayMin, out int delay), delay, _applied.Delay);
+    public EditState DelayState => TimeStateOf(_delayText, TriggerOutputSettings.DelayMin, _applied.Delay);
 
-    public EditState PulseState => StateOf(TickText.TryParse(_pulseText, TriggerOutputSettings.PulseMin, out int pulse), pulse, _applied.Pulse);
+    public EditState PulseState => TimeStateOf(_pulseText, TriggerOutputSettings.PulseMin, _applied.Pulse);
 
     public EditState BurstState => StateOf(
         TickText.TryParseCount(_burstText, TriggerOutputSettings.BurstMin, TriggerOutputSettings.ValueMax, out int burst), burst, _applied.Burst);
@@ -300,9 +307,10 @@ public partial class TriggerOutputChannelViewModel : ObservableObject
     /// <summary>The settings on the screen with the on / off state of the device. False while a value is not valid.</summary>
     private bool TryRead(out TriggerOutputSettings wanted)
     {
-        bool valid = TickText.TryParse(_delayText, TriggerOutputSettings.DelayMin, out int delay);
-        valid &= TickText.TryParse(_pulseText, TriggerOutputSettings.PulseMin, out int pulse);
-        valid &= TickText.TryParseCount(_burstText, TriggerOutputSettings.BurstMin, TriggerOutputSettings.ValueMax, out int burst);
+        bool valid = DelayState != EditState.Invalid && PulseState != EditState.Invalid && BurstState != EditState.Invalid;
+        TickText.TryParse(_delayText, TriggerOutputSettings.DelayMin, out int delay);
+        TickText.TryParse(_pulseText, TriggerOutputSettings.PulseMin, out int pulse);
+        TickText.TryParseCount(_burstText, TriggerOutputSettings.BurstMin, TriggerOutputSettings.ValueMax, out int burst);
         wanted = _applied with { Source = _source.Value, Retrigger = _retrigger.Value, Delay = delay, Pulse = pulse, Burst = burst };
         return valid;
     }
@@ -322,6 +330,16 @@ public partial class TriggerOutputChannelViewModel : ObservableObject
     private ChoiceOption<int> SourceOf(int source) => Sources.FirstOrDefault(o => o.Value == source) ?? Sources[0];
 
     private ChoiceOption<RetriggerMode> RetriggerOf(RetriggerMode mode) => Retriggers.FirstOrDefault(o => o.Value == mode) ?? Retriggers[0];
+
+    /// <summary>
+    /// State of a delay or pulse. A new value stays within 1 ms (Plan D32); a larger one the device has already is
+    /// shown as it is and does not block Apply for the other settings.
+    /// </summary>
+    private static EditState TimeStateOf(string text, int minimum, int applied) =>
+        !TickText.TryParse(text, minimum, out int ticks) ? EditState.Invalid
+        : ticks == applied ? EditState.Same
+        : ticks > TriggerOutputSettings.TimeLimit ? EditState.Invalid
+        : EditState.Edited;
 
     private static EditState StateOf(bool valid, int value, int applied) =>
         !valid ? EditState.Invalid : value == applied ? EditState.Same : EditState.Edited;
@@ -386,6 +404,12 @@ public sealed partial class TriggerOutputViewModel : ObservableObject, IDisposab
     internal DeviceSession Session { get; }
 
     public IReadOnlyList<TriggerOutputChannelViewModel> Outputs { get; }
+
+    /// <summary>Retrigger column: Admin Mode (Plan D33).</summary>
+    public bool ShowsRetrigger => Session.Features.TriggerOutputRetrigger;
+
+    /// <summary>Trigger State of the outputs: Admin Mode (Plan D33).</summary>
+    public bool ShowsState => Session.Features.TriggerOutputState;
 
     public void Dispose()
     {

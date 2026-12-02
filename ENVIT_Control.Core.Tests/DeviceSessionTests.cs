@@ -254,6 +254,8 @@ public class DeviceSessionTests
         Assert.True(f.TriggerOutput);
         Assert.True(f.DataSave);
         Assert.True(f.InternalTrigger);         // both modes (Plan D10 as changed 2026-12-02)
+        Assert.False(f.TriggerOutputRetrigger); // Admin Mode only (Plan D33)
+        Assert.False(f.TriggerOutputState);
         Assert.False(f.ProtocolLog);
         Assert.False(f.LanguageSwitch);
         Assert.Equal([ConfigurationTab.Network], f.ConfigurationTabs);
@@ -266,6 +268,8 @@ public class DeviceSessionTests
 
         Assert.True(f.Continuous);
         Assert.True(f.InternalTrigger);
+        Assert.True(f.TriggerOutputRetrigger);
+        Assert.True(f.TriggerOutputState);
         Assert.True(f.ProtocolLog);
         Assert.True(f.LanguageSwitch);
         Assert.Equal(
@@ -281,6 +285,9 @@ public class DeviceSessionTests
         Assert.False(SessionFeatures.For(AccessMode.User, DeviceState.Application, without).InternalTrigger);
         Assert.False(SessionFeatures.For(AccessMode.Admin, DeviceState.Application, without).InternalTrigger);
         Assert.False(SessionFeatures.For(AccessMode.Admin, DeviceState.Application, without).TriggerOutput);
+        Assert.False(SessionFeatures.For(AccessMode.Admin, DeviceState.Application, without).TriggerOutputRetrigger);
+        Assert.False(SessionFeatures.For(AccessMode.Admin, DeviceState.Application, without).TriggerOutputState);
+        Assert.False(SessionFeatures.For(AccessMode.Admin, DeviceState.Bootloader, null).TriggerOutputState);
     }
 
     [Fact]

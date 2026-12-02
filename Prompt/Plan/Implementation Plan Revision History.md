@@ -4,6 +4,7 @@
 
 | 차수 | 날짜 | 바뀐 § | 내용 | 이전 판 |
 |---|---|---|---|---|
+| 9차 | 2026-12-02 | 머리말, §3(D32, D33), §5.3, §6.1, §7.2, §11 | Phase 3 QA의 개발자 결정 반영: Trigger Output의 Delay와 Pulse를 1 ms까지로 제한(D32), 영역을 Output마다 한 줄인 Table 형식으로 하고 Retrigger 설정과 Trigger State(Counter)는 Admin Mode에서만 보인다(D33, §6.1). Counter는 Admin Mode에서만 읽는다(§5.3). Phase 3에 변경 Version `v00.02.05`를 더했다 | `previous/Implementation Plan_261202_8.md` |
 | 8차 | 2026-12-02 | 머리말, §3(D10, D29, D30, D31), §5.3, §6.1, §7.2, §10.1, §11 | Phase 3 범위 검토의 결정 반영: Internal Trigger 주파수를 두 Mode에서 설정(D10 바뀜), Trigger Output의 Source를 두 Mode에서 선택(D30, P-4에서 옮김), Apply Button으로 한 번에 적용(D31). Counter는 켜진 Output만 읽는다(§5.3). Phase 3의 Version 구성(§11). Phase 2 Merge(`v00.02.00`)를 상태에 적고 D29의 근거를 개발자 결정으로 고쳤다 | `previous/Implementation Plan_261202_7.md` |
 | 7차 | 2026-12-02 | 머리말, §3(D29), §7.2, §11 | Log의 Scroll 위치(D29): Program이 사용자가 둔 위치를 옮기지 않고, 마지막 줄이 보일 때만 새 줄을 따라간다. Phase 2에 수정 Version `v00.01.05`를 더했다 | `previous/Implementation Plan_261202_6.md` |
 | 6차 | 2026-12-02 | 머리말, §3(D11), §4.1, §5.3, §6.3, §7.2, §11 | 새 DLL `0.10.2.0`(Commit `b5ebb6c`)과 Firmware `v00.09.15`를 기준으로 올렸다: 대응 Application을 `v00.09.15` 이상으로(§4.1, §6.3), 상태 읽기에 `0x9B`를 넣고(§5.3), PSU 이상 표시를 Error와 Warning의 두 단계로 정했다(D11, §7.2) | `previous/Implementation Plan_261202_5.md` |

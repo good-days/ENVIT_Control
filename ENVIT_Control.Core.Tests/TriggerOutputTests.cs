@@ -374,7 +374,30 @@ public class TriggerOutputTests
         Assert.Equal(applied, session.InternalTrigger);
     }
 
-    // ---- counters (Instruction v00.02.03) ----
+    // ---- counters (Instruction v00.02.03): read where the Trigger State is shown, Admin Mode (Plan D33) ----
+
+    [Fact]
+    public async Task UserMode_ReadsNoCountersAtAll()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.PresetTrigger(Settings(output: 0, on: true));
+        device.PresetCounters(new TriggerOutputCounters(0, 9, 0, 0, 9, 0, 0, Busy: true));
+        using DeviceSession session = new SessionConnector(new FakeConnector(device), Fast).Connect(Link, AccessMode.User).Session!;
+        int raised = 0;
+        session.TriggerCountersChanged += (_, _) => Interlocked.Increment(ref raised);
+        session.Start();
+
+        await session.SetTriggerOutputAsync(Settings(on: true, burst: 4)).WaitAsync(Wait);
+        await session.SetTriggerOutputOnAsync(0, false).WaitAsync(Wait);
+        await session.SetTriggerOutputOnAsync(0, true).WaitAsync(Wait);
+        await Until(() => device.Calls.Count(c => c == "GetOperationMode") >= 6);
+
+        Assert.False(session.Features.TriggerOutputState);
+        Assert.Empty(session.TriggerCounters);
+        Assert.DoesNotContain("GetTriggerCounters", device.Calls);
+        Assert.Equal(0, Volatile.Read(ref raised));
+        Assert.Equal(Settings(on: true, burst: 4), session.TriggerOutputs[0]);     // the settings are read and set as before
+    }
 
     private static readonly SessionOptions Fast = new() { PollInterval = TimeSpan.FromMilliseconds(10) };
 
@@ -394,7 +417,7 @@ public class TriggerOutputTests
         var device = SimulatedDevice.Provisioned();
         device.PresetCounters(new TriggerOutputCounters(1, 9, 8, 7, 6, 5, 4, Busy: true));
 
-        using DeviceSession session = Connect(device);
+        using DeviceSession session = Connect(device, AccessMode.Admin);
 
         Assert.Equal([TriggerOutputCounters.Zero(0), new TriggerOutputCounters(1, 9, 8, 7, 6, 5, 4, true)], session.TriggerCounters);
         Assert.Equal(2, device.Calls.Count(c => c == "GetTriggerCounters"));
@@ -406,7 +429,7 @@ public class TriggerOutputTests
         var device = SimulatedDevice.Provisioned();
         device.Fault = method => method == "GetTriggerCounters" ? new DeviceException(DeviceFailure.Timeout, 0, "timeout") : null;
 
-        ConnectOutcome outcome = new SessionConnector(new FakeConnector(device)).Connect(Link, AccessMode.User);
+        ConnectOutcome outcome = new SessionConnector(new FakeConnector(device)).Connect(Link, AccessMode.Admin, device.MasterKey);
 
         Assert.Null(outcome.Session);
         Assert.Equal("GetTriggerCounters", outcome.Result!.FailedStep);
@@ -417,7 +440,7 @@ public class TriggerOutputTests
     {
         var device = SimulatedDevice.Provisioned();
         device.PresetTrigger(Settings(output: 1, on: true));
-        using DeviceSession session = new SessionConnector(new FakeConnector(device), Fast).Connect(Link, AccessMode.User).Session!;
+        using DeviceSession session = new SessionConnector(new FakeConnector(device), Fast).Connect(Link, AccessMode.Admin, device.MasterKey).Session!;
         int raised = 0;
         session.TriggerCountersChanged += (_, _) => Interlocked.Increment(ref raised);
         int before = device.Calls.Count;
@@ -441,7 +464,7 @@ public class TriggerOutputTests
     public async Task Polling_WithEveryOutputOff_ReadsNoCounters()
     {
         var device = SimulatedDevice.Provisioned();
-        using DeviceSession session = new SessionConnector(new FakeConnector(device), Fast).Connect(Link, AccessMode.User).Session!;
+        using DeviceSession session = new SessionConnector(new FakeConnector(device), Fast).Connect(Link, AccessMode.Admin, device.MasterKey).Session!;
         int before = device.Calls.Count;
         session.Start();
 
@@ -456,7 +479,7 @@ public class TriggerOutputTests
         var device = SimulatedDevice.Provisioned();
         device.PresetTrigger(Settings(on: true));
         device.PresetCounters(new TriggerOutputCounters(0, 5, 0, 0, 4, 0, 0, Busy: true));
-        using DeviceSession session = Connect(device);
+        using DeviceSession session = Connect(device, AccessMode.Admin);
         int raised = 0;
         session.TriggerCountersChanged += (_, _) => raised++;
 
@@ -476,7 +499,7 @@ public class TriggerOutputTests
     {
         var device = SimulatedDevice.Provisioned();
         device.PresetCounters(new TriggerOutputCounters(1, 9, 8, 7, 6, 5, 4, Busy: true));
-        using DeviceSession session = Connect(device);
+        using DeviceSession session = Connect(device, AccessMode.Admin);
         int raised = 0;
         session.TriggerCountersChanged += (_, _) => raised++;
 
@@ -505,6 +528,6 @@ public class TriggerOutputTests
         await session.SetInternalTriggerFrequencyAsync(10).WaitAsync(Wait);
 
         Assert.Equal(OperationMode.Strobe, device.OperationMode);
-        Assert.Equal(["SetTriggerOutput", "GetTriggerCounters", "SetInternalTriggerFrequency"], device.Calls.Skip(before));   // the counters of the output, no status read
+        Assert.Equal(["SetTriggerOutput", "SetInternalTriggerFrequency"], device.Calls.Skip(before));   // User Mode: no status read, no counters
     }
 }

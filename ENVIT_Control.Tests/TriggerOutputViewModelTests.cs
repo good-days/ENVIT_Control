@@ -28,9 +28,10 @@ public sealed class TriggerOutputViewModelTests : IDisposable
         Loc.Instance.SetLanguage(Loc.English);
     }
 
-    private TriggerOutputViewModel Create(SimulatedDevice device, out DeviceSession session)
+    private TriggerOutputViewModel Create(SimulatedDevice device, out DeviceSession session, AccessMode mode = AccessMode.User)
     {
-        session = new SessionConnector(new FakeConnector(device)).Connect(new SerialLink("COM10"), AccessMode.User).Session!;
+        session = new SessionConnector(new FakeConnector(device))
+            .Connect(new SerialLink("COM10"), mode, mode == AccessMode.Admin ? device.MasterKey : null).Session!;
         var viewModel = new TriggerOutputViewModel(session, action => action(), (level, text) =>
         {
             lock (_log)
@@ -165,7 +166,10 @@ public sealed class TriggerOutputViewModelTests : IDisposable
     [Theory]
     [InlineData("0", EditState.Edited)]
     [InlineData("0.0", EditState.Edited)]
-    [InlineData("6553.5", EditState.Edited)]
+    [InlineData("1000", EditState.Edited)]          // 1 ms: the largest value the program sets (Plan D32)
+    [InlineData("1000.0", EditState.Edited)]
+    [InlineData("1000.1", EditState.Invalid)]
+    [InlineData("6553.5", EditState.Invalid)]       // the device would take it; the program does not send it
     [InlineData("6553.6", EditState.Invalid)]
     [InlineData("1.25", EditState.Invalid)]         // the device counts in 0.1 us
     [InlineData("", EditState.Invalid)]
@@ -174,7 +178,7 @@ public sealed class TriggerOutputViewModelTests : IDisposable
     [InlineData("-1", EditState.Invalid)]
     [InlineData("1e2", EditState.Invalid)]
     [InlineData("1,5", EditState.Invalid)]
-    public void Delay_IsZeroTo6553Point5MicrosecondsWithOneDecimal(string text, EditState expected)
+    public void Delay_IsZeroToOneMillisecondWithOneDecimal(string text, EditState expected)
     {
         TriggerOutputViewModel vm = Create(SimulatedDevice.Provisioned(), out _);
         TriggerOutputChannelViewModel output = vm.Outputs[0];
@@ -188,11 +192,13 @@ public sealed class TriggerOutputViewModelTests : IDisposable
 
     [Theory]
     [InlineData("0.1", EditState.Edited)]
-    [InlineData("6553.5", EditState.Edited)]
+    [InlineData("1000", EditState.Edited)]          // 1 ms (Plan D32)
+    [InlineData("1000.1", EditState.Invalid)]
+    [InlineData("6553.5", EditState.Invalid)]
     [InlineData("0", EditState.Invalid)]            // a pulse of 0 is rejected by the device
     [InlineData("0.0", EditState.Invalid)]
     [InlineData("6553.6", EditState.Invalid)]
-    public void Pulse_IsOneTickTo6553Point5Microseconds(string text, EditState expected)
+    public void Pulse_IsOneTickToOneMillisecond(string text, EditState expected)
     {
         TriggerOutputViewModel vm = Create(SimulatedDevice.Provisioned(), out _);
 
@@ -224,7 +230,7 @@ public sealed class TriggerOutputViewModelTests : IDisposable
     {
         var device = SimulatedDevice.Provisioned();
         device.PresetTrigger(Settings(output: 1, on: true));
-        TriggerOutputViewModel vm = Create(device, out DeviceSession session);
+        TriggerOutputViewModel vm = Create(device, out DeviceSession session, AccessMode.Admin);
         TriggerOutputChannelViewModel output = vm.Outputs[1];
         int calls = device.Calls.Count;
 
@@ -340,7 +346,7 @@ public sealed class TriggerOutputViewModelTests : IDisposable
         Assert.True(output.IsRequested);
         Assert.True(device.TriggerOutputs[0].On);
         Assert.True(session.TriggerOutputs[0].On);
-        Assert.Equal(["SetTriggerOutputOn", "GetTriggerCounters"], device.Calls.Skip(calls));
+        Assert.Equal(["SetTriggerOutputOn"], device.Calls.Skip(calls));         // User Mode: no counters (Plan D33)
         Assert.Equal(10, device.TriggerOutputs[0].Delay);          // the edit was not sent
         Assert.Equal(("50", EditState.Edited), (output.DelayText, output.DelayState));
 
@@ -456,7 +462,72 @@ public sealed class TriggerOutputViewModelTests : IDisposable
         Assert.StartsWith("OUT 2: A burst takes 20.0 µs and the internal trigger comes every 10.0 µs", Assert.Single(Messages()));
     }
 
-    // ---- counters (Instruction v00.02.03) ----
+    // ---- what a mode shows (Plan D33) and the limit of 1 ms (Plan D32); Instruction v00.02.05 ----
+
+    [Theory]
+    [InlineData(AccessMode.User, false)]
+    [InlineData(AccessMode.Admin, true)]
+    public void Mode_RetriggerAndTriggerStateBelongToAdminMode(AccessMode mode, bool shown)
+    {
+        TriggerOutputViewModel vm = Create(SimulatedDevice.Provisioned(), out _, mode);
+
+        Assert.Equal(shown, vm.ShowsRetrigger);
+        Assert.Equal(shown, vm.ShowsState);
+        Assert.All(vm.Outputs, o => Assert.Equal((shown, shown), (o.ShowsRetrigger, o.ShowsState)));
+    }
+
+    [Fact]
+    public async Task UserMode_ApplyKeepsTheRetriggerPolicyOfTheDevice()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.PresetTrigger(Settings(retrigger: RetriggerMode.Ignore));
+        device.PresetCounters(new TriggerOutputCounters(0, 3, 0, 0, 2, Late: 4, 0, Busy: true));
+        TriggerOutputViewModel vm = Create(device, out DeviceSession session);
+        TriggerOutputChannelViewModel output = vm.Outputs[0];
+        int calls = device.Calls.Count;
+
+        output.PulseText = "20";
+        await Apply(output);
+
+        Assert.Equal([Settings(retrigger: RetriggerMode.Ignore, pulse: 200)], device.TriggerSets);
+        Assert.Equal(["SetTriggerOutput"], device.Calls.Skip(calls));          // no counters in User Mode
+        Assert.Empty(session.TriggerCounters);
+        Assert.Equal(TriggerOutputCounters.Zero(0), output.Counters);
+        Assert.False(output.HasLate);
+        Assert.Equal(["OUT 1: the settings were applied."], Messages());        // nothing about the Late counter
+    }
+
+    [Fact]
+    public async Task Limit_AValueOfTheDeviceAboveOneMillisecond_IsShownAndDoesNotBlockApply()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.PresetTrigger(Settings(delay: 20_000, pulse: 65_535));       // 2 ms and 6.5535 ms, set by another program
+        TriggerOutputViewModel vm = Create(device, out _);
+        TriggerOutputChannelViewModel output = vm.Outputs[0];
+
+        Assert.Equal(("2000.0", "6553.5"), (output.DelayText, output.PulseText));
+        Assert.Equal((EditState.Same, EditState.Same), (output.DelayState, output.PulseState));
+        Assert.False(output.HasEdits);
+
+        // Another setting can be applied; the large values go back to the device as they are.
+        output.BurstText = "3";
+        Assert.True(output.ApplyCommand.CanExecute(null));
+        await Apply(output);
+        Assert.Equal([Settings(delay: 20_000, pulse: 65_535, burst: 3)], device.TriggerSets);
+
+        // A new value has to be within 1 ms; the old large one cannot be typed back in after that.
+        output.DelayText = "1500";
+        Assert.Equal(EditState.Invalid, output.DelayState);
+        Assert.False(output.ApplyCommand.CanExecute(null));
+        output.DelayText = "1000";
+        Assert.Equal(EditState.Edited, output.DelayState);
+        await Apply(output);
+        Assert.Equal(10_000, device.TriggerOutputs[0].Delay);
+        output.DelayText = "2000";
+        Assert.Equal(EditState.Invalid, output.DelayState);
+    }
+
+    // ---- counters (Instruction v00.02.03): Admin Mode ----
 
     private static readonly SessionOptions Fast = new() { PollInterval = TimeSpan.FromMilliseconds(10) };
 
@@ -476,7 +547,7 @@ public sealed class TriggerOutputViewModelTests : IDisposable
         var device = SimulatedDevice.Provisioned();
         device.PresetCounters(new TriggerOutputCounters(1, Fire: 9, Drop: 1, Restart: 2, Done: 6, Late: 0, Abort: 1, Busy: true));
 
-        TriggerOutputViewModel vm = Create(device, out _);
+        TriggerOutputViewModel vm = Create(device, out _, AccessMode.Admin);
 
         Assert.Equal(TriggerOutputCounters.Zero(0), vm.Outputs[0].Counters);
         Assert.Equal(new TriggerOutputCounters(1, 9, 1, 2, 6, 0, 1, true), vm.Outputs[1].Counters);
@@ -490,7 +561,7 @@ public sealed class TriggerOutputViewModelTests : IDisposable
     {
         var device = SimulatedDevice.Provisioned();
         device.PresetTrigger(Settings(output: 1, on: true));
-        var session = new SessionConnector(new FakeConnector(device), Fast).Connect(new SerialLink("COM10"), AccessMode.User).Session!;
+        var session = new SessionConnector(new FakeConnector(device), Fast).Connect(new SerialLink("COM10"), AccessMode.Admin, device.MasterKey).Session!;
         var vm = new TriggerOutputViewModel(session, action => action(), (_, _) => { });
         _cleanup.Add(vm);
         _cleanup.Add(session);
@@ -511,7 +582,7 @@ public sealed class TriggerOutputViewModelTests : IDisposable
         var device = SimulatedDevice.Provisioned();
         device.PresetTrigger(Settings(on: true));
         device.PresetCounters(new TriggerOutputCounters(0, 5, 0, 0, 4, 0, 0, Busy: true));
-        TriggerOutputViewModel vm = Create(device, out _);
+        TriggerOutputViewModel vm = Create(device, out _, AccessMode.Admin);
         TriggerOutputChannelViewModel output = vm.Outputs[0];
 
         output.BurstText = "2";
@@ -532,7 +603,7 @@ public sealed class TriggerOutputViewModelTests : IDisposable
         var device = SimulatedDevice.Provisioned();
         device.PresetCounters(new TriggerOutputCounters(0, 9, 8, 7, 6, 0, 4, Busy: true));
         device.PresetCounters(new TriggerOutputCounters(1, 3, 0, 0, 3, 0, 0, Busy: false));
-        TriggerOutputViewModel vm = Create(device, out DeviceSession session);
+        TriggerOutputViewModel vm = Create(device, out DeviceSession session, AccessMode.Admin);
         int calls = device.Calls.Count;
         vm.Outputs[0].DelayText = "50";
 
@@ -552,7 +623,7 @@ public sealed class TriggerOutputViewModelTests : IDisposable
     {
         var device = SimulatedDevice.Provisioned();
         device.PresetCounters(new TriggerOutputCounters(0, 9, 0, 0, 9, 0, 0, Busy: false));
-        TriggerOutputViewModel vm = Create(device, out _);
+        TriggerOutputViewModel vm = Create(device, out _, AccessMode.Admin);
         device.Fault = method => method == "ClearTriggerCounters" ? new DeviceException(DeviceFailure.Timeout, 0xA9, "timeout") : null;
 
         await vm.Outputs[0].ClearCountersCommand.ExecuteAsync(null).WaitAsync(Wait);
@@ -567,7 +638,7 @@ public sealed class TriggerOutputViewModelTests : IDisposable
     {
         var device = SimulatedDevice.Provisioned();
         device.PresetTrigger(Settings(on: true));
-        TriggerOutputViewModel vm = Create(device, out DeviceSession session);
+        TriggerOutputViewModel vm = Create(device, out DeviceSession session, AccessMode.Admin);
         TriggerOutputChannelViewModel output = vm.Outputs[0];
         Assert.False(output.HasLate);
 
@@ -599,7 +670,7 @@ public sealed class TriggerOutputViewModelTests : IDisposable
         var device = SimulatedDevice.Provisioned();
         device.PresetCounters(new TriggerOutputCounters(1, 10, 0, 0, 10, Late: 3, 0, false));
 
-        TriggerOutputViewModel vm = Create(device, out _);
+        TriggerOutputViewModel vm = Create(device, out _, AccessMode.Admin);
 
         Assert.True(vm.Outputs[1].HasLate);
         Assert.Equal(["OUT 2: the device reports late timer handling (Late 3). The pulses may be off their time."], Messages());

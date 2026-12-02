@@ -136,8 +136,8 @@ Recovery 상태의 Device는 Master Key만 받습니다.</value></data>
   <data name="Trig_Revert" xml:space="preserve"><value>되돌리기</value></data>
   <data name="Trig_ApplyToolTip" xml:space="preserve"><value>고친 설정을 Device에 보냅니다. 진행 중인 Burst는 중단됩니다.</value></data>
   <data name="Trig_RevertToolTip" xml:space="preserve"><value>Device의 설정으로 되돌립니다. 보내는 것은 없습니다.</value></data>
-  <data name="Trig_DelayToolTip" xml:space="preserve"><value>Trigger에서 첫 Pulse까지의 시간, 0.0 ~ 6553.5 µs</value></data>
-  <data name="Trig_PulseToolTip" xml:space="preserve"><value>Pulse가 High인 시간, 0.1 ~ 6553.5 µs. Pulse는 Delay + Pulse마다 되풀이됩니다.</value></data>
+  <data name="Trig_DelayToolTip" xml:space="preserve"><value>Trigger에서 첫 Pulse까지의 시간, 0.0 ~ 1000.0 µs(1 ms)</value></data>
+  <data name="Trig_PulseToolTip" xml:space="preserve"><value>Pulse가 High인 시간, 0.1 ~ 1000.0 µs(1 ms). Pulse는 Delay + Pulse마다 되풀이됩니다.</value></data>
   <data name="Trig_BurstToolTip" xml:space="preserve"><value>Trigger 한 번의 Pulse 수, 1 ~ 65535</value></data>
   <data name="Msg_CountersClearFailed" xml:space="preserve"><value>{0}: Counter를 지울 수 없습니다({1}).</value></data>
   <data name="Msg_CountersLate" xml:space="preserve"><value>{0}: Device가 Timer 처리 지연을 알립니다(Late {1}). Pulse의 시간이 어긋났을 수 있습니다.</value></data>
@@ -163,4 +163,6 @@ Recovery 상태의 Device는 Master Key만 받습니다.</value></data>
   <data name="Trig_FrequencyToolTip" xml:space="preserve"><value>Internal Trigger의 주파수, 1 ~ 100000 Hz. Source가 Internal인 Trigger Output이 모두 이 값을 씁니다.</value></data>
   <data name="Trig_FrequencyApplyToolTip" xml:space="preserve"><value>주파수를 Device에 보냅니다.</value></data>
   <data name="Trig_ActualToolTip" xml:space="preserve"><value>Device의 Timer가 실제로 만드는 주파수. 설정값과 조금 다를 수 있습니다.</value></data>
+  <data name="Trig_Output" xml:space="preserve"><value>Output</value></data>
+  <data name="Trig_OnOff" xml:space="preserve"><value>On / Off</value></data>
 </root>

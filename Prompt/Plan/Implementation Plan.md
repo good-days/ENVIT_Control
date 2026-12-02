@@ -1,6 +1,6 @@
 # ENVIT Control — Implementation Plan
 
-작성일 2026-12-01 · 최종 개정 2026-12-02 (8차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
+작성일 2026-12-01 · 최종 개정 2026-12-02 (9차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
 
 개정 이력: [Implementation Plan Revision History](Implementation%20Plan%20Revision%20History.md)
 
@@ -68,6 +68,8 @@ Protocol 값의 기준은 Firmware 저장소의 코드와 DLL이다. Firmware나
 | D29 | Log의 Scroll | Program은 사용자가 둔 Log의 Scroll 위치를 옮기지 않는다. 줄이 계속 들어와도, 가장 오래된 줄이 지워져도 보던 줄이 그 자리에 있다. 마지막 줄이 보이게 둔 동안에만 새 줄을 따라간다. Message Log와 Protocol Log에 같이 적용한다 | 개발자 요청(2026-12-02, Phase 2 QA). 마지막 줄에서 따라가는 것도 개발자 결정이다(2026-12-02, [Instruction v00.01.05](../Instruction/Phase_v00.01/v00.01.05_Fix_log_scroll_position.md) §3) |
 | D30 | Trigger Output의 Source | 두 Mode 모두에서 고른다. 항목은 Internal과 Device가 가진 Trigger Input이다(`v00.09.15`는 Internal뿐) | 개발자 결정(2026-12-02, Phase 3 범위 검토, P-4) |
 | D31 | Trigger Output 설정의 적용 | Output마다 Apply Button을 두고, 누를 때 고친 값을 한 번에 보낸다(`TrigOut.SetAll`). 값을 고치는 것만으로는 보내지 않고, 아직 보내지 않은 값은 표시한다. Internal Trigger 주파수도 Apply로 보낸다 | 개발자 결정(2026-12-02, Phase 3 범위 검토). Device는 설정을 받을 때마다 진행 중인 Burst를 중단한다(`.xml` `T:...EnvitTrigOutCommands`) |
+| D32 | Trigger Output의 Delay와 Pulse | 화면에서 설정할 수 있는 값을 각각 1 ms(1000.0 µs)까지로 제한한다. Device는 6553.5 µs까지 받지만 Program은 그 위의 값을 보내지 않는다. Device가 이미 더 큰 값을 갖고 있으면 그대로 보이고, 고칠 때는 1 ms 이하여야 한다 | 개발자 결정(2026-12-02, Phase 3 QA) |
+| D33 | Trigger Output 영역의 구성 | Output마다 한 줄인 Table 형식으로 둔다: Output, On, Source, Delay, Pulse, Burst, Revert, Apply. Retrigger 설정과 Trigger State(Counter, 동작 표시등, Clear)는 Admin Mode에서만 보인다(§6.1) | 개발자 결정(2026-12-02, Phase 3 QA). 이전 구조 Host Program의 Trigger Out 화면과 같은 형식 |
 | D24 | 연결 설정 저장 | 마지막으로 연결한 설정(Link 종류, Serial Port 이름, UDP / TCP, IP, Port)을 `%LOCALAPPDATA%\ENVIT_Control\settings.json`에 저장해 다음 실행 때 채운다. Key와 Mode는 저장하지 않는다(§7.1) | 개발자 결정(2026-12-02). Device 검색이 없어 주소를 직접 입력한다(R5) |
 
 ## 4. Device와 DLL 요약
@@ -150,7 +152,7 @@ Protocol 값의 기준은 Firmware 저장소의 코드와 DLL이다. Firmware나
 | PSU 상태 | `Ps.GetState`, `Ps.GetOutputState` | Main Window의 Channel 이상 표시(두 Mode), PSU Tab |
 | PSU 측정 | `Ps.GetMeasureAll` | PSU Tab이 열려 있을 때 |
 | 동작 Mode | `Sys.GetOperMode` | LED Control Header |
-| Trigger Output Counter | `TrigOut.GetCounters` | Trigger Output 영역. 켜진 Output만 Main Window의 주기(0.5 s)에 함께 읽는다. 읽기는 Output 하나씩이다 |
+| Trigger Output Counter | `TrigOut.GetCounters` | Trigger Output 영역의 Trigger State(Admin Mode만, D33). 켜진 Output만 Main Window의 주기(0.5 s)에 함께 읽는다. 읽기는 Output 하나씩이다. User Mode에서는 읽지 않는다 |
 | Fan | `Sys.GetFanRpm` | System Tab이 열려 있을 때 |
 
 Main Window의 주기는 0.5 s다(2026-12-02 결정): `Ps.GetOutputState`(`0x9B`: On / Off, 쓰기 진행, 오류, 경고), `Ps.GetState`(`0x97`), `Sys.GetOperMode`(`0xF4`)를 한 번에 읽는다. 밝기는 Device가 스스로 바꾸지 않으므로 연결할 때와 설정한 뒤에만 읽는다. PSU Tab과 System Tab의 주기는 미결이다(P-3). User Mode의 Polling은 사용자 영역 Command만 쓴다.
@@ -173,7 +175,9 @@ Main Window의 주기는 0.5 s다(2026-12-02 결정): `Ps.GetOutputState`(`0x9B`
 |---|---|---|
 | Continuous 밝기, On / Off | 가능 | 가능 |
 | LED Channel의 PSU 이상 표시 | 표시만 | 표시만 |
-| Trigger Output 설정 | 가능 | 가능 |
+| Trigger Output 설정(On / Off, Source, Delay, Pulse, Burst) | 가능 | 가능 |
+| Trigger Output의 Retrigger 설정 | 숨김 | 가능 |
+| Trigger Output의 상태(Counter, 동작 표시등, Clear) | 숨김 | 가능 |
 | Internal Trigger 주파수와 설정 | 가능 | 가능 |
 | Data Save | 가능 | 가능 |
 | Configuration: Network | 가능 | 가능 |
@@ -252,7 +256,7 @@ DLL `.xml`은 UDP Mode와 다른 Port를 시간 초과의 경우로 적고 있�
 |---|---|---|---|
 | Top bar | Model 명과 App Version, Data Save, Configuration, 연결 상태 | `GetDevInfo`, `GetVersion`, `Sys.SaveUserData` | 동작 |
 | Trigger Input | Trigger Input 수만큼 생성 | Firmware Phase 7 | 비활성(0개) |
-| Trigger Output | 2 Channel: On / Off, Source, Retrigger, Delay, Pulse, Burst와 Apply(D30, D31), Counter와 Clear | `TrigOut.*` | 동작 |
+| Trigger Output | 2 Channel, Output마다 한 줄인 Table(D33): On / Off, Source, Delay, Pulse, Burst와 Revert / Apply(D30 ~ D32). Admin Mode에는 Retrigger와 Trigger State(Counter와 Clear)가 더 있다 | `TrigOut.*` | 동작 |
 | Internal Trigger | 주파수(1 ~ 100000 Hz)와 실제 주파수, Apply. Trigger Header에 둔다(두 Mode, D10) | `IntTrig.GetFreq`, `SetFreq` | 동작 |
 | LED Control Header | 현재 동작 Mode | `Sys.GetOperMode` | Continuous |
 | Continuous | LED Channel 수만큼: 밝기(0 ~ `BrtMax`), On / Off, PSU 이상 표시 | `Led.*ContBright`, `Led.*ContOnOff` | 동작 |
@@ -266,7 +270,7 @@ DLL `.xml`은 UDP Mode와 다른 Port를 시간 초과의 경우로 적고 있�
 - Data Save는 User Data 전체를 저장한다: Network 설정, PSU 목표값, 밝기, Calibration, 출력 복원 설정, Trigger 설정, 현재 Mode와 켜진 출력(`.xml` `M:...EnvitSysCommands.SaveUserData`).
 - PSU 이상 표시(D11): Channel 이름 옆에 표시를 두고 Tool Tip과 Message Log에 원인을 적는다. 판정은 `ChannelHealth.Of` 한 곳에서 한다. Error: Device 이상 상태(`Abnormal`이 `None`이 아님, 모든 Channel), `Usable`이 아닌 Channel, `Lost`인 Channel, `Ps.GetOutputState`의 `Error`가 선 Channel. Warning: VERIFY 진행 중(모든 Channel), `Warn`이 선 Channel. 여러 가지가 겹치면 이 순서의 앞의 것을 보인다. Device 전체의 상태는 Message Log에 한 줄로, Channel의 상태는 바뀔 때 한 줄씩 적는다. `Ps.GetState`의 `Fault` Mask는 쓰지 않는다(정전류 동작 같은 정상 운용의 Bit도 들어 있다). 밝기 0에서 출력이 꺼진 것(D25)과 쓰기 진행 중(`Pending`)은 이상으로 보지 않는다.
 - Continuous On / Off(D20): `Led.SetContOnOff`는 `Ps.SetOnOff`와 같은 출력을 켜고 끄며, 보낼 때 Device가 Continuous Mode로 들어간다. 전류 한계를 설정하지 않은 Channel처럼 PSU 출력을 켤 수 없는 상태면 Device가 거부한다. 거부되면 표시를 Device의 값으로 되돌리고 원인을 Message Log에 적는다.
-- Trigger Output(D30, D31): Source는 Internal 또는 Trigger Input 1 ~ 32이고 Device가 가진 Trigger Input만 항목으로 보인다(`v00.09.15`는 0개라 Internal뿐). On / Off는 누를 때 바로 보내고(`TrigOut.SetOnOff`), 나머지 값은 Apply로 한 번에 보낸다. Delay와 Pulse는 µs로 보인다(Device 단위 0.1 µs, 0 ~ 6553.5 µs. Pulse는 0.1 µs 이상), Burst는 1 ~ 65535다. Device는 설정을 받을 때마다 진행 중인 Burst를 중단하므로 고친 값이 없으면 보내지 않는다. Counter는 켜진 Output만 주기적으로 읽는다(§5.3).
+- Trigger Output(D30 ~ D33): Source는 Internal 또는 Trigger Input 1 ~ 32이고 Device가 가진 Trigger Input만 항목으로 보인다(`v00.09.15`는 0개라 Internal뿐). On / Off는 누를 때 바로 보내고(`TrigOut.SetOnOff`), 나머지 값은 Apply로 한 번에 보낸다. Delay와 Pulse는 µs로 보인다(Device 단위 0.1 µs). 설정할 수 있는 값은 Delay 0.0 ~ 1000.0 µs, Pulse 0.1 ~ 1000.0 µs다(D32. Device의 범위는 6553.5 µs까지), Burst는 1 ~ 65535다. User Mode에서는 Retrigger를 보이지 않고 Apply가 Device의 Retrigger 값을 그대로 다시 보낸다. Device는 설정을 받을 때마다 진행 중인 Burst를 중단하므로 고친 값이 없으면 보내지 않는다. Counter는 Admin Mode에서만 읽고 보이며, 켜진 Output만 주기적으로 읽는다(§5.3, D33).
 
 ### 7.3 Configuration Window
 
@@ -454,8 +458,9 @@ Version은 `v00.00.01`에서 시작한다. Phase 하나가 `develop` Merge 하�
 | `v00.02.02` | Trigger Output 영역: On / Off, Source, Retrigger, Delay, Pulse, Burst, Apply | — |
 | `v00.02.03` | Counter 표시와 Clear, 주기 읽기 | — |
 | `v00.02.04` | Internal Trigger 주파수(두 Mode), Phase 3의 장비 검사 | Firmware `v00.09.15` |
+| `v00.02.05` | 변경: Trigger Output 영역을 Table 형식으로, Delay / Pulse 1 ms 제한, Retrigger와 Trigger State는 Admin Mode만(D32, D33). `v00.02.04` Commit 뒤 개발자 QA에서 나온 것 | — |
 
-- 범위 검토의 결정: D10(Internal Trigger를 두 Mode에서 설정, 바뀜), D30(Source, P-4), D31(Apply).
+- 범위 검토의 결정: D10(Internal Trigger를 두 Mode에서 설정, 바뀜), D30(Source, P-4), D31(Apply). QA에서 더한 결정: D32(Delay / Pulse 1 ms 제한), D33(Table 형식, Retrigger와 Trigger State는 Admin Mode만).
 - 파일 형식: 새로 생기거나 바뀌는 것이 없다.
 - 장비 검사는 마지막 Version에서 한 번에 한다. Trigger Output을 켜면 TROUT1 / TROUT2 단자에 실제 Pulse가 나가므로, 그 검사 전에 멈추고 알린 뒤 허락받은 항목만 한다. 주파수는 낮은 값으로만 한다(100 kHz 근처의 부하는 Firmware에서 실측 전이다, Firmware Plan R26).
 - Device와 DLL 동작에서 오는 한계(규칙 A): 설정 Command는 값이 같아도 Trigger Output을 다시 설정하고 진행 중인 Burst를 중단한다(`.xml` `T:...EnvitTrigOutCommands`). Trigger Input Source는 `Unsupported`로 거부된다. 읽기는 Output 하나씩이다(DLL / Firmware 변경 후보: 읽기에도 `Both`). Internal Trigger 주파수는 Output 2개가 함께 쓰고 실제 주파수가 설정값과 다를 수 있다. Retrigger가 Restart이고 Burst가 Trigger 주기보다 길면 Burst가 끝나지 않는다(화면에 안내를 보인다). 설정은 RAM에 있고 Data Save를 해야 남는다.

@@ -136,5 +136,6 @@ public static class StringKeys
         "Trig_Source", "Trig_Retrigger", "Trig_Delay", "Trig_Pulse", "Trig_Burst", "Trig_Apply", "Trig_Revert", "Trig_ApplyToolTip", "Trig_RevertToolTip", "Trig_DelayToolTip", "Trig_PulseToolTip", "Trig_BurstToolTip",
         "Trig_Fire", "Trig_Done", "Trig_Drop", "Trig_Restart", "Trig_Abort", "Trig_Late", "Trig_Clear", "Trig_ClearToolTip", "Trig_BusyToolTip", "Trig_FireToolTip", "Trig_DoneToolTip", "Trig_DropToolTip", "Trig_RestartToolTip", "Trig_AbortToolTip", "Trig_LateToolTip",
         "Trig_Hz", "Trig_FrequencyToolTip", "Trig_FrequencyApplyToolTip", "Trig_ActualToolTip",
+        "Trig_Output", "Trig_OnOff",
     ];
 }
