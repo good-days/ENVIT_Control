@@ -120,4 +120,23 @@ Saved: network settings, PSU targets, brightness, calibration, output restore se
   <data name="Msg_DeviceAbnormal" xml:space="preserve"><value>The device holds every output off: {0}.</value></data>
   <data name="Msg_DeviceVerifying" xml:space="preserve"><value>The PSU verification is running. Settings are not accepted until it ends.</value></data>
   <data name="Msg_DeviceNormal" xml:space="preserve"><value>The device is operable again.</value></data>
+  <data name="Trig_SourceInternal" xml:space="preserve"><value>Internal</value></data>
+  <data name="Trig_RetriggerRestart" xml:space="preserve"><value>Restart</value></data>
+  <data name="Trig_RetriggerIgnore" xml:space="preserve"><value>Ignore</value></data>
+  <data name="Msg_TriggerApplied" xml:space="preserve"><value>{0}: the settings were applied.</value></data>
+  <data name="Msg_TriggerRejected" xml:space="preserve"><value>{0}: the settings were not accepted ({1}).</value></data>
+  <data name="Trig_OutlastsRestart" xml:space="preserve"><value>A burst takes {0} µs and the internal trigger comes every {1} µs: the burst starts again before it ends and never completes.</value></data>
+  <data name="Trig_OutlastsIgnore" xml:space="preserve"><value>A burst takes {0} µs and the internal trigger comes every {1} µs: triggers are dropped while the burst runs.</value></data>
+  <data name="Trig_Source" xml:space="preserve"><value>Source</value></data>
+  <data name="Trig_Retrigger" xml:space="preserve"><value>Retrigger</value></data>
+  <data name="Trig_Delay" xml:space="preserve"><value>Delay (µs)</value></data>
+  <data name="Trig_Pulse" xml:space="preserve"><value>Pulse (µs)</value></data>
+  <data name="Trig_Burst" xml:space="preserve"><value>Burst</value></data>
+  <data name="Trig_Apply" xml:space="preserve"><value>Apply</value></data>
+  <data name="Trig_Revert" xml:space="preserve"><value>Revert</value></data>
+  <data name="Trig_ApplyToolTip" xml:space="preserve"><value>Sends the changed settings to the device. A burst that is running is stopped.</value></data>
+  <data name="Trig_RevertToolTip" xml:space="preserve"><value>Puts the settings of the device back. Nothing is sent.</value></data>
+  <data name="Trig_DelayToolTip" xml:space="preserve"><value>Time from the trigger to the first pulse, 0.0 to 6553.5 µs</value></data>
+  <data name="Trig_PulseToolTip" xml:space="preserve"><value>High time of a pulse, 0.1 to 6553.5 µs. The pulses repeat every delay + pulse.</value></data>
+  <data name="Trig_BurstToolTip" xml:space="preserve"><value>Pulses per trigger, 1 to 65535</value></data>
 </root>

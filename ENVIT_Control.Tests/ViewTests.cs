@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ENVIT_Control.Core.Connection;
+using ENVIT_Control.Core.Device;
 using ENVIT_Control.Core.Link;
 using ENVIT_Control.Core.Logging;
 using ENVIT_Control.Core.Session;
@@ -388,6 +389,60 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.True(view.ContinuousArea.IsEnabled);     // covered, not shown as "not supported"
             },
             "MainWindow_Saving");
+    }
+
+    // ---- Trigger Output area (Plan D30, D31, Instruction v00.02.02) ----
+
+    [Fact]
+    public void MainWindow_TriggerOutput_ShowsTheSettingsAndMarksWhatWaitsForApply()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.PresetTrigger(new TriggerOutputSettings(1, true, 0, RetriggerMode.Ignore, 255, 1000, 7));
+        MainViewModel viewModel = Session(device, AccessMode.User);
+
+        _host.Show(
+            () => new MainWindow(viewModel),
+            window =>
+            {
+                var view = (MainWindow)window;
+                Assert.True(view.TriggerOutputArea.IsEnabled);
+                var columns = Enumerable.Range(0, view.TriggerOutputChannels.Items.Count)
+                    .Select(i => (FrameworkElement)view.TriggerOutputChannels.ItemContainerGenerator.ContainerFromIndex(i))
+                    .ToList();
+                Assert.Equal(2, columns.Count);
+                Assert.Equal(columns[0].ActualWidth, columns[1].ActualWidth, 1.0);
+
+                // OUT 2 as the device has it: delay, pulse, burst; source and retrigger.
+                List<TextBox> boxes = [.. Descendants<TextBox>(columns[1])];
+                Assert.Equal(["25.5", "100.0", "7"], boxes.Select(b => b.Text));
+                List<ComboBox> choices = [.. Descendants<ComboBox>(columns[1])];
+                Assert.Equal(["Internal", "Ignore"], choices.Select(c => ((dynamic)c.SelectedItem).Label as string));
+                List<Button> buttons = [.. Descendants<Button>(columns[1])];
+                Assert.Equal(3, buttons.Count);                                 // On, Revert, Apply
+                Assert.Equal([true, false, false], buttons.Select(b => b.IsEnabled));
+                Assert.All(boxes, b => Assert.Equal(EditState.Same, b.Tag));
+
+                // Typing in a box marks it and enables Apply and Revert; the device is not asked.
+                int calls = device.Calls.Count;
+                boxes[0].Text = "30";
+                boxes[2].Text = "0";
+                WpfHost.Settle();
+                TriggerOutputChannelViewModel output = viewModel.TriggerOutput!.Outputs[1];
+                Assert.Equal("30", output.DelayText);
+                Assert.Equal([EditState.Edited, EditState.Same, EditState.Invalid], boxes.Select(b => b.Tag));
+                Assert.Same(view.FindResource("Brush.Edited"), boxes[0].Background);
+                Assert.Same(view.FindResource("Brush.Danger"), boxes[2].BorderBrush);
+                Assert.Equal([true, true, false], buttons.Select(b => b.IsEnabled));       // a value that is not valid: no Apply
+                boxes[2].Text = "7";
+                WpfHost.Settle();
+                Assert.Equal([true, true, true], buttons.Select(b => b.IsEnabled));
+                Assert.Equal(calls, device.Calls.Count);
+
+                // The area fits without a scroll bar in the window as it opens.
+                ScrollViewer scroll = Descendants<ScrollViewer>(view.TriggerOutputArea).First();
+                Assert.Equal(0, scroll.ScrollableHeight);
+            },
+            "MainWindow_TriggerOutput");
     }
 
     // ---- scroll position of the logs (Plan D29, Instruction v00.01.05) ----

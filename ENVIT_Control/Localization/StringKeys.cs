@@ -103,6 +103,17 @@ public static class StringKeys
     public const string ReasonNoAnswer = "Reason_NoAnswer";
     public const string ReasonBadAnswer = "Reason_BadAnswer";
 
+    // Trigger Output area (v00.02.02). {0} = output name.
+    public const string TrigSourceInternal = "Trig_SourceInternal";
+    public const string TrigRetriggerRestart = "Trig_RetriggerRestart";
+    public const string TrigRetriggerIgnore = "Trig_RetriggerIgnore";
+    public const string MsgTriggerApplied = "Msg_TriggerApplied";
+    public const string MsgTriggerRejected = "Msg_TriggerRejected";
+
+    // {0} = burst length in us, {1} = trigger period in us.
+    public const string TrigOutlastsRestart = "Trig_OutlastsRestart";
+    public const string TrigOutlastsIgnore = "Trig_OutlastsIgnore";
+
     /// <summary>Keys bound in XAML with {l:Tr ...}.</summary>
     public static IReadOnlyList<string> XamlOnly { get; } =
     [
@@ -113,5 +124,6 @@ public static class StringKeys
         "Main_Continuous", "Main_Strobe", "Main_Sequential",
         "Main_Log", "Main_LogToggleToolTip", "Main_MessageLog", "Main_ProtocolLog",
         "Main_All", "Main_AllOn", "Main_AllOff", "Main_OutputOn", "Main_OutputLampToolTip", "Main_Saving",
+        "Trig_Source", "Trig_Retrigger", "Trig_Delay", "Trig_Pulse", "Trig_Burst", "Trig_Apply", "Trig_Revert", "Trig_ApplyToolTip", "Trig_RevertToolTip", "Trig_DelayToolTip", "Trig_PulseToolTip", "Trig_BurstToolTip",
     ];
 }

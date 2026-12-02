@@ -65,6 +65,10 @@ public partial class MainWindow : Window
 
     private void OnNumberFocus(object sender, KeyboardFocusChangedEventArgs e) => (sender as TextBox)?.SelectAll();
 
+    /// <summary>Times in microseconds: digits and one decimal point. The view model checks the value.</summary>
+    private void OnDecimalInput(object sender, TextCompositionEventArgs e) =>
+        e.Handled = !e.Text.All(c => char.IsAsciiDigit(c) || c == '.');
+
     private void OnNumberKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && sender is TextBox box)
