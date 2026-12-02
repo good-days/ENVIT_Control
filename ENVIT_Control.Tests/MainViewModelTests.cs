@@ -70,6 +70,43 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Empty(_dialogs.Notices);         // not a lost link
     }
 
+    [Fact]
+    public async Task ReconnectFailed_TellsOnceAndClosesWithTheNewLinkToStartFrom()
+    {
+        var device = SimulatedDevice.Provisioned();
+        var udp = new EthernetLink(EthernetProtocol.Udp, System.Net.IPAddress.Parse("192.168.0.100"), 1000);
+        var options = new SessionOptions
+        {
+            PollInterval = TimeSpan.FromMilliseconds(10),
+            ReconnectTimeout = TimeSpan.FromMilliseconds(200),
+            ReconnectRetryDelay = TimeSpan.FromMilliseconds(5),
+        };
+        DeviceSession session = new SessionConnector(new FakeConnector(device.Open), options).Connect(udp, AccessMode.User).Session!;
+        var vm = new MainViewModel(session, _dialogs, action => action());
+        _cleanup.Add(vm);
+        _cleanup.Add(session);
+        var reasons = new List<CloseReason>();
+        vm.CloseRequested += (_, reason) => reasons.Add(reason);
+        vm.Start();
+        NetworkTabViewModel network = vm.Configuration!.Network!;
+        await network.LoadAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        network.HostAddresses = () => [];
+        network.AddressText = "10.9.8.7";
+        device.Fault = method => device.NetworkApplyCount > 0 ? new DeviceException(DeviceFailure.Timeout, 0, "no answer") : null;
+
+        await network.ApplyCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.Delay(80);       // a link loss notice of the status read would come now; it must not
+
+        var newLink = new EthernetLink(EthernetProtocol.Udp, System.Net.IPAddress.Parse("10.9.8.7"), 1000);
+        Assert.Equal(newLink, vm.NextLink);
+        Assert.Equal([CloseReason.ReconnectFailed], reasons);
+        const string text = "The device has new network settings and did not answer at UDP 10.9.8.7:1000. The connection is closed. "
+            + "Connect again from the Connection Window; the new address is filled in there.";
+        Assert.Equal([("Network", text)], _dialogs.Notices);
+        Assert.Equal(text, vm.Messages[^1].Text);
+        Assert.Equal(ENVIT_Control.Core.Logging.MessageLevel.Error, vm.Messages[^1].Level);
+    }
+
     // ---- what the frame shows ----
 
     [Fact]

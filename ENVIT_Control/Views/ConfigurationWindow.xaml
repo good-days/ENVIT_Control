@@ -23,6 +23,10 @@
         <DataTemplate DataType="{x:Type vm:NetworkTabViewModel}">
             <DockPanel Margin="16,14">
                 <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+                    <Button Style="{StaticResource Button.Primary}" Content="{l:Tr Trig_Apply}" ToolTip="{l:Tr Net_ApplyToolTip}"
+                            Command="{Binding ApplyCommand}" MinWidth="76" />
+                    <Button Style="{StaticResource Button.Base}" Content="{l:Tr Net_Save}" ToolTip="{l:Tr Net_SaveToolTip}"
+                            Command="{Binding SaveCommand}" MinWidth="76" Margin="6,0,0,0" />
                     <Button Style="{StaticResource Button.Base}" Content="{l:Tr Trig_Read}" ToolTip="{l:Tr Net_ReadToolTip}"
                             Command="{Binding ReadCommand}" MinWidth="76" Margin="6,0,0,0" />
                     <Button Style="{StaticResource Button.Base}" Content="{l:Tr Trig_Revert}" ToolTip="{l:Tr Net_RevertToolTip}"
@@ -44,6 +48,15 @@
                     <TextBlock Text="{Binding CableText}" Foreground="{StaticResource Brush.TextMuted}" Margin="0,3,0,0" />
                 </StackPanel>
 
+                <Grid>
+                <!-- An apply or a save runs, with the reconnect when the link breaks (up to about 10 s). -->
+                <Border x:Name="WorkingCover" Panel.ZIndex="1" Background="#CCFFFFFF"
+                        Visibility="{Binding IsWorking, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <TextBlock Text="{Binding BusyText}" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" />
+                        <ProgressBar IsIndeterminate="{Binding IsWorking}" Height="6" Width="220" Margin="0,10,0,0" />
+                    </StackPanel>
+                </Border>
                 <Grid IsEnabled="{Binding CanEdit}" VerticalAlignment="Top" HorizontalAlignment="Left">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" MinWidth="110" />
@@ -91,6 +104,7 @@
                     <!-- Read only (Plan section 7.3). -->
                     <TextBlock Grid.Row="5" Text="{l:Tr Net_Mac}" Style="{StaticResource Form.Label}" />
                     <TextBlock Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding MacText}" VerticalAlignment="Center" Margin="0,4,0,0" />
+                </Grid>
                 </Grid>
             </DockPanel>
         </DataTemplate>

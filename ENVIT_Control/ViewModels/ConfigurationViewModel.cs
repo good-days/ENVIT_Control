@@ -1,9 +1,11 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ENVIT_Control.Core.Link;
 using ENVIT_Control.Core.Logging;
 using ENVIT_Control.Core.Session;
 using ENVIT_Control.Localization;
+using ENVIT_Control.Services;
 
 namespace ENVIT_Control.ViewModels;
 
@@ -38,12 +40,14 @@ public sealed partial class ConfigurationViewModel : ObservableObject, IDisposab
     /// <param name="session">The connected device.</param>
     /// <param name="post">Runs an action on the UI thread.</param>
     /// <param name="log">Writes a line to the Message Log of the Main Window.</param>
-    public ConfigurationViewModel(DeviceSession session, Action<Action> post, Action<MessageLevel, string> log)
+    /// <param name="dialogs">Confirmations of the tabs.</param>
+    public ConfigurationViewModel(DeviceSession session, Action<Action> post, Action<MessageLevel, string> log, IConnectionDialogs dialogs)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (session.Features.ConfigurationTabs.Contains(ConfigurationTab.Network))
         {
-            Network = new NetworkTabViewModel(session, post, log);
+            Network = new NetworkTabViewModel(session, post, log, dialogs);
+            Network.ConnectionEnded += OnConnectionEnded;
         }
 
         Tabs = [.. session.Features.ConfigurationTabs.Select(tab => new ConfigurationTabViewModel(
@@ -67,6 +71,10 @@ public sealed partial class ConfigurationViewModel : ObservableObject, IDisposab
     /// <summary>Raised when the window should close.</summary>
     public event EventHandler? CloseRequested;
 
+    /// <summary>Raised when a tab ended the connection: the device was given new network settings and could not be
+    /// reached again. The argument is the link the device should answer at now.</summary>
+    public event EventHandler<LinkSettings>? ConnectionEnded;
+
     /// <summary>The window was opened: the tab in front reads its values when it has none yet.</summary>
     public Task OpenedAsync() => SelectedTab?.Content is NetworkTabViewModel network ? network.LoadAsync() : Task.CompletedTask;
 
@@ -82,8 +90,14 @@ public sealed partial class ConfigurationViewModel : ObservableObject, IDisposab
 
         _disposed = true;
         _loc.PropertyChanged -= OnLanguageChanged;
-        Network?.Dispose();
+        if (Network is not null)
+        {
+            Network.ConnectionEnded -= OnConnectionEnded;
+            Network.Dispose();
+        }
     }
+
+    private void OnConnectionEnded(object? sender, LinkSettings newLink) => ConnectionEnded?.Invoke(this, newLink);
 
     private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e)
     {

@@ -154,6 +154,28 @@ public static class StringKeys
     // {0} = reason.
     public const string MsgNetworkReadFailed = "Msg_NetworkReadFailed";
 
+    // Network tab: Apply and Save (v00.03.04).
+    public const string NetConfirmTitle = "Net_ConfirmTitle";
+
+    // {0} = new link name.
+    public const string NetConfirmBreak = "Net_ConfirmBreak";
+
+    // {0} = new address, {1} = addresses of this PC.
+    public const string NetConfirmUnreachable = "Net_ConfirmUnreachable";
+    public const string NetConfirmSave = "Net_ConfirmSave";
+    public const string NetConfirmContinue = "Net_ConfirmContinue";
+    public const string NetBusyApplying = "Net_BusyApplying";
+    public const string NetBusySaving = "Net_BusySaving";
+    public const string NetBusyReconnecting = "Net_BusyReconnecting";
+    public const string NetReconnectFailed = "Net_ReconnectFailed";
+    public const string MsgNetworkApplied = "Msg_NetworkApplied";
+    public const string MsgNetworkSaved = "Msg_NetworkSaved";
+
+    // {0} = reason.
+    public const string MsgNetworkSetRejected = "Msg_NetworkSetRejected";
+    public const string MsgNetworkApplyFailed = "Msg_NetworkApplyFailed";
+    public const string MsgNetworkSaveFailed = "Msg_NetworkSaveFailed";
+
     /// <summary>Keys bound in XAML with {l:Tr ...}.</summary>
     public static IReadOnlyList<string> XamlOnly { get; } =
     [
@@ -170,5 +192,6 @@ public static class StringKeys
         "Trig_Output", "Trig_OnOff",
         "Trig_Read", "Trig_ReadToolTip",
         "Cfg_Title", "Cfg_Close", "Net_Mode", "Net_Address", "Net_SubnetMask", "Net_Gateway", "Net_Port", "Net_Mac", "Net_Pending", "Net_AddressToolTip", "Net_SubnetMaskToolTip", "Net_GatewayToolTip", "Net_PortToolTip", "Net_ReadToolTip", "Net_RevertToolTip",
+        "Net_Save", "Net_ApplyToolTip", "Net_SaveToolTip",
     ];
 }

@@ -4,6 +4,7 @@
 
 | 차수 | 날짜 | 바뀐 § | 내용 | 이전 판 |
 |---|---|---|---|---|
+| 12차 | 2026-12-02 | 머리말, §7.1, §11 | Phase 4 장비 검사의 확인 결과 반영: TCP Mode에서 연결 중 두 번째 연결은 거부(`ConnectionRefused`)된다(§7.1의 "확인 필요"를 실측으로 바꿈). Phase 4의 장비 검사 결과가 있는 Test Case를 §11에 적었다. 상태에 Phase 4의 구현과 장비 검사를 적었다 | `previous/Implementation Plan_261202_11.md` |
 | 11차 | 2026-12-02 | 머리말, §3(D34 ~ D36), §7.3, §11 | Phase 4 범위 검토의 결정 반영: Configuration Window를 Main Window와 함께 조작(D34), 구현 전의 Tab은 이름을 보이고 비활성(D35), Network Tab의 Button은 Apply / Save / Read / Revert / Close(D36). Network Tab의 값 검사와 닿지 않는 주소의 경고(§7.3). Phase 4의 Version 구성(§11). Phase 3 Merge(`v00.03.00`)를 상태에 적었다 | `previous/Implementation Plan_261202_10.md` |
 | 10차 | 2026-12-02 | 머리말, §3(D33), §7.2, §11 | Phase 3 QA의 개발자 결정 반영: Trigger Output Table의 머리글을 `CH`로, Button을 Apply(고친 값 적용) / Read(Device의 현재 값 읽기, 새로 추가) / Revert(고친 값 되돌리기)로 한다(D33). Phase 3에 변경 Version `v00.02.06`을 더했다 | `previous/Implementation Plan_261202_9.md` |
 | 9차 | 2026-12-02 | 머리말, §3(D32, D33), §5.3, §6.1, §7.2, §11 | Phase 3 QA의 개발자 결정 반영: Trigger Output의 Delay와 Pulse를 1 ms까지로 제한(D32), 영역을 Output마다 한 줄인 Table 형식으로 하고 Retrigger 설정과 Trigger State(Counter)는 Admin Mode에서만 보인다(D33, §6.1). Counter는 Admin Mode에서만 읽는다(§5.3). Phase 3에 변경 Version `v00.02.05`를 더했다 | `previous/Implementation Plan_261202_8.md` |

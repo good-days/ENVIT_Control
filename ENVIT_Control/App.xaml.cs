@@ -64,6 +64,11 @@ public partial class App : Application
         window.Closed += async (_, _) =>
         {
             session.LinkChanged -= remember;
+            if (viewModel.NextLink is { } next)
+            {
+                _settings.Remember(next);       // the device has new settings and did not answer: start there
+            }
+
             viewModel.Dispose();
             try
             {

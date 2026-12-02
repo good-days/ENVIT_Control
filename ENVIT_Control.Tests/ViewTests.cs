@@ -456,9 +456,15 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.Same(view.FindResource("Brush.Edited"), boxes[0].Background);
                 Assert.Same(view.FindResource("Brush.Danger"), boxes[1].BorderBrush);
                 List<Button> buttons = [.. Descendants<Button>(view.Tabs).Where(b => b.IsVisible)];
-                Assert.Equal(["Read", "Revert", "Close"], buttons.Select(b => b.Content as string));
+                Assert.Equal(["Apply", "Save", "Read", "Revert", "Close"], buttons.Select(b => b.Content as string));     // Plan D36
+                Assert.Equal([false, false, true, true, true], buttons.Select(b => b.IsEnabled));       // a field is not valid
+                boxes[1].Text = "255.255.0.0";
+                WpfHost.Settle();
                 Assert.All(buttons, b => Assert.True(b.IsEnabled));
                 Assert.Equal(calls, device.Calls.Count);
+
+                // While an apply or a save runs the tab is covered.
+                Assert.NotEqual(Visibility.Visible, Descendants<Border>(view.Tabs).Single(b => b.Name == "WorkingCover").Visibility);
             },
             "ConfigurationWindow_" + mode);
     }

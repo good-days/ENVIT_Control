@@ -3,6 +3,7 @@ using System.Net;
 using ENVIT_Control.Core.Connection;
 using ENVIT_Control.Core.Device;
 using ENVIT_Control.Core.Link;
+using ENVIT_Control.Core.Session;
 using Xunit.Abstractions;
 
 namespace ENVIT_Control.Transport.Tests;
@@ -334,6 +335,185 @@ public class HardwareTests(ITestOutputHelper output)
         Assert.Equal(2, info.TriggerOutputs);
         Assert.InRange(frequency.Hz, InternalTriggerFrequency.HzMin, InternalTriggerFrequency.HzMax);
         Assert.True(frequency.ActualMilliHz > 0);
+    }
+
+    // ---- Phase 4 (Instruction v00.03.04 section 7) ----
+
+    /// <summary>Reads only: the network settings in RAM and the network state.</summary>
+    [HardwareFact(SerialVariable)]
+    public void Serial_ReadsTheNetworkState() => ReadNetworkState(new SerialLink(Environment.GetEnvironmentVariable(SerialVariable)!.Trim()));
+
+    [HardwareFact(UdpVariable)]
+    public void Udp_ReadsTheNetworkState() => ReadNetworkState(Ethernet(UdpVariable, EthernetProtocol.Udp));
+
+    /// <summary>
+    /// Over the serial link: switches the device to TCP in RAM and applies it, connects over TCP, checks that a
+    /// second TCP connection is refused (the checks held from Phase 1), and switches back to the settings of
+    /// before. Nothing is saved: a reset brings the saved settings back in any case.
+    /// </summary>
+    [HardwareFact(AllowSetVariable)]
+    public void Serial_SwitchesToTcpAndBack()
+    {
+        using IControlDevice serial = _connector.Open(new SerialLink(Environment.GetEnvironmentVariable(SerialVariable)!.Trim()));
+        NetworkSettings old = serial.GetNetworkSettings();
+        NetworkStatus before = serial.GetNetworkStatus();
+        output.WriteLine($"before: {old}, pending {before.Pending}, cable {before.LinkUp}");
+        Assert.False(before.Pending, "Settings wait on the device; the test changes nothing then.");
+        Assert.Equal(EthernetProtocol.Udp, old.Mode);
+        Assert.True(before.LinkUp, "The Ethernet cable of the device has no link.");
+        try
+        {
+            NetworkSettings tcp = old with { Mode = EthernetProtocol.Tcp };
+            Assert.Equal(tcp, serial.SetNetworkSettings(tcp));
+            Assert.True(serial.GetNetworkStatus().Pending);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            serial.ApplyNetworkSettings();
+
+            // The serial link goes on, and tells when the device uses the new settings.
+            NetworkStatus applied = WaitForNetwork(serial, s => !s.Pending && s.InUse == tcp, "the device to use TCP");
+            output.WriteLine($"TCP in use after {watch.ElapsedMilliseconds} ms");
+
+            using (IControlDevice first = OpenWhenReady(tcp.ToLink()))
+            {
+                output.WriteLine($"TCP {tcp.ToLink().DisplayName}: firmware {first.GetVersion()}, connected {watch.ElapsedMilliseconds} ms after the apply");
+                Assert.True(first.GetVersion() >= DeviceInfo.MinimumFirmware);
+
+                // The device takes one TCP connection (Plan section 4.3).
+                var refused = Assert.Throws<LinkOpenException>(() => _connector.Open(tcp.ToLink()).Dispose());
+                output.WriteLine($"second TCP connection: {refused.Failure} ({refused.Message})");
+                Assert.Contains(refused.Failure, new[] { LinkOpenFailure.Refused, LinkOpenFailure.TimedOut });
+                Assert.NotNull(first.GetVersion());         // the first connection goes on
+            }
+
+            Assert.Equal(applied.InUse, serial.GetNetworkStatus().InUse);
+        }
+        finally
+        {
+            serial.SetNetworkSettings(old);
+            serial.ApplyNetworkSettings();
+        }
+
+        NetworkStatus end = WaitForNetwork(serial, s => !s.Pending && s.InUse == old, "the device to use the settings of before");
+        output.WriteLine($"after: {end.InUse}");
+        using IControlDevice udp = OpenWhenReady(old.ToLink());
+        Assert.NotNull(udp.GetVersion());
+    }
+
+    /// <summary>
+    /// The reconnect of the program (Instruction v00.03.02) on the device: connected over UDP, gives the device the
+    /// next address in RAM, applies it and goes on over the new address; then the same back. The serial link puts
+    /// the settings of before back when something fails. Nothing is saved.
+    /// </summary>
+    [HardwareFact(AllowSetVariable)]
+    public async Task Udp_ChangesTheAddressAndReconnects()
+    {
+        EthernetLink link = Ethernet(UdpVariable, EthernetProtocol.Udp);
+        NetworkSettings old;
+        using (IControlDevice probe = _connector.Open(link))
+        {
+            old = probe.GetNetworkSettings();
+            Assert.False(probe.GetNetworkStatus().Pending, "Settings wait on the device; the test changes nothing then.");
+        }
+
+        byte[] bytes = old.Address.GetAddressBytes();
+        bytes[3] = (byte)(bytes[3] == 250 ? 249 : bytes[3] + 1);
+        NetworkSettings moved = old with { Address = new System.Net.IPAddress(bytes) };
+        output.WriteLine($"before: {old}; the test moves the device to {moved.Address} and back");
+        DeviceSession? session = null;
+        try
+        {
+            session = new SessionConnector(_connector).Connect(link, AccessMode.User).Session;
+            Assert.NotNull(session);
+
+            await session.SetNetworkSettingsAsync(moved);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            NetworkApplyResult there = await session.ApplyNetworkAsync(save: false);
+            output.WriteLine($"to {moved.Address}: {there.Outcome} after {watch.ElapsedMilliseconds} ms, link {session.Link.DisplayName}");
+            Assert.Equal(NetworkApplyOutcome.Reconnected, there.Outcome);
+            Assert.Equal(moved.ToLink(), session.Link);
+            Assert.Equal(moved, there.State.Status.InUse);
+            Assert.NotNull(await session.RunAsync(d => d.GetVersion()));
+
+            await session.SetNetworkSettingsAsync(old);
+            watch.Restart();
+            NetworkApplyResult back = await session.ApplyNetworkAsync(save: false);
+            output.WriteLine($"back to {old.Address}: {back.Outcome} after {watch.ElapsedMilliseconds} ms, link {session.Link.DisplayName}");
+            Assert.Equal(NetworkApplyOutcome.Reconnected, back.Outcome);
+            Assert.Equal(old.ToLink(), session.Link);
+            Assert.False(session.IsLinkLost);
+        }
+        finally
+        {
+            if (session is not null)
+            {
+                await session.CloseAsync();
+            }
+
+            // Whatever happened: the serial link puts the settings of before back.
+            using IControlDevice serial = _connector.Open(new SerialLink(Environment.GetEnvironmentVariable(SerialVariable)!.Trim()));
+            if (serial.GetNetworkSettings() != old || serial.GetNetworkStatus().Pending)
+            {
+                output.WriteLine("restoring the settings over the serial link");
+                serial.SetNetworkSettings(old);
+                serial.ApplyNetworkSettings();
+                WaitForNetwork(serial, s => !s.Pending && s.InUse == old, "the device to use the settings of before");
+            }
+        }
+    }
+
+    private void ReadNetworkState(LinkSettings link)
+    {
+        using IControlDevice device = _connector.Open(link);
+        NetworkSettings inRam = device.GetNetworkSettings();
+        NetworkStatus status = device.GetNetworkStatus();
+
+        output.WriteLine($"link: {device.LinkName}");
+        output.WriteLine($"in RAM: {inRam.Mode} {inRam.Address}:{inRam.Port}, mask {inRam.SubnetMask}, gateway {inRam.Gateway}");
+        output.WriteLine($"in use: {status.InUse.Mode} {status.InUse.Address}:{status.InUse.Port}, mask {status.InUse.SubnetMask}, gateway {status.InUse.Gateway}");
+        output.WriteLine($"MAC {status.MacAddress} (set: {status.MacIsSet}), cable {status.LinkUp}, ready {status.Ready}, pending {status.Pending}");
+
+        Assert.True(inRam.IsValid);
+        Assert.True(status.InUse.IsValid);
+        Assert.True(status.Ready);
+        Assert.Equal(17, status.MacAddress.Length);
+    }
+
+    private static NetworkStatus WaitForNetwork(IControlDevice device, Func<NetworkStatus, bool> reached, string what)
+    {
+        DateTime end = DateTime.UtcNow + TimeSpan.FromSeconds(8);
+        while (true)
+        {
+            NetworkStatus status = device.GetNetworkStatus();
+            if (reached(status))
+            {
+                return status;
+            }
+
+            Assert.True(DateTime.UtcNow < end, $"Waited 8 s for {what}.");
+            Thread.Sleep(100);
+        }
+    }
+
+    /// <summary>Opens the link and asks for the version until the device answers, for up to 10 s.</summary>
+    private IControlDevice OpenWhenReady(LinkSettings link)
+    {
+        DateTime end = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (true)
+        {
+            IControlDevice? device = null;
+            try
+            {
+                device = _connector.Open(link);
+                device.GetVersion();
+                return device;
+            }
+            catch (Exception ex) when (ex is DeviceException or LinkOpenException)
+            {
+                device?.Dispose();
+                Assert.True(DateTime.UtcNow < end, $"The device did not answer at {link.DisplayName} within 10 s ({ex.Message}).");
+                Thread.Sleep(300);
+            }
+        }
     }
 
     private void ReadState(LinkSettings link)

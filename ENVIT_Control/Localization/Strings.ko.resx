@@ -201,4 +201,21 @@ Recovery 상태의 Device는 Master Key만 받습니다.</value></data>
   <data name="Net_PortToolTip" xml:space="preserve"><value>Device의 Port, 1 ~ 65535</value></data>
   <data name="Net_ReadToolTip" xml:space="preserve"><value>Device에서 Network 설정을 다시 읽습니다. 아직 적용하지 않은 값은 읽은 값으로 바뀝니다.</value></data>
   <data name="Net_RevertToolTip" xml:space="preserve"><value>아직 적용하지 않은 수정을 버립니다. 보내는 것은 없습니다.</value></data>
+  <data name="Net_ConfirmTitle" xml:space="preserve"><value>Network</value></data>
+  <data name="Net_ConfirmBreak" xml:space="preserve"><value>Device가 새 설정을 쓰면서 지금의 연결이 끊깁니다. Program이 {0}(으)로 다시 연결합니다.</value></data>
+  <data name="Net_ConfirmUnreachable" xml:space="preserve"><value>경고: {0}은(는) 이 PC의 Subnet({1})에 없습니다. Device가 응답하지 않을 수 있고, 그 경우 Serial로 연결해 고쳐야 합니다.</value></data>
+  <data name="Net_ConfirmSave" xml:space="preserve"><value>Network 설정만이 아니라 Device의 User Data 전체가 저장됩니다. 다른 영역에서 바꾼 값도 함께 저장됩니다.</value></data>
+  <data name="Net_ConfirmContinue" xml:space="preserve"><value>계속하시겠습니까?</value></data>
+  <data name="Net_BusyApplying" xml:space="preserve"><value>설정을 적용하는 중...</value></data>
+  <data name="Net_BusySaving" xml:space="preserve"><value>Device에 저장하는 중...</value></data>
+  <data name="Net_BusyReconnecting" xml:space="preserve"><value>적용하고 {0}(으)로 다시 연결하는 중...</value></data>
+  <data name="Net_ReconnectFailed" xml:space="preserve"><value>Device의 Network 설정이 바뀌었으나 {0}에서 응답이 없습니다. 연결을 닫습니다. Connection Window에서 다시 연결하십시오. 새 주소가 채워져 있습니다.</value></data>
+  <data name="Msg_NetworkApplied" xml:space="preserve"><value>Network: 설정을 적용했습니다.</value></data>
+  <data name="Msg_NetworkSaved" xml:space="preserve"><value>Network: 설정을 적용하고 Device에 저장했습니다.</value></data>
+  <data name="Msg_NetworkSetRejected" xml:space="preserve"><value>Network: Device가 설정을 받아들이지 않았습니다({0}).</value></data>
+  <data name="Msg_NetworkApplyFailed" xml:space="preserve"><value>Network: 설정을 적용하지 못했습니다({0}).</value></data>
+  <data name="Msg_NetworkSaveFailed" xml:space="preserve"><value>Network: 설정을 저장하지 못했습니다({0}).</value></data>
+  <data name="Net_Save" xml:space="preserve"><value>저장</value></data>
+  <data name="Net_ApplyToolTip" xml:space="preserve"><value>고친 설정을 보내 Device가 쓰게 합니다. 저장하지 않으므로 Reset하면 저장된 설정으로 돌아갑니다.</value></data>
+  <data name="Net_SaveToolTip" xml:space="preserve"><value>Device가 설정을 쓰게 하고 Device의 User Data 전체와 함께 저장합니다.</value></data>
 </root>

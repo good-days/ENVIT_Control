@@ -201,4 +201,21 @@ Saved: network settings, PSU targets, brightness, calibration, output restore se
   <data name="Net_PortToolTip" xml:space="preserve"><value>Port of the device, 1 to 65535</value></data>
   <data name="Net_ReadToolTip" xml:space="preserve"><value>Reads the network settings from the device again. Changes that wait for Apply are replaced.</value></data>
   <data name="Net_RevertToolTip" xml:space="preserve"><value>Drops the changes that wait for Apply. Nothing is sent.</value></data>
+  <data name="Net_ConfirmTitle" xml:space="preserve"><value>Network</value></data>
+  <data name="Net_ConfirmBreak" xml:space="preserve"><value>The device will use the new settings and this connection breaks. The program connects again over {0}.</value></data>
+  <data name="Net_ConfirmUnreachable" xml:space="preserve"><value>Warning: {0} is not in a subnet of this PC ({1}). The device may not answer there; it then has to be set over the serial link.</value></data>
+  <data name="Net_ConfirmSave" xml:space="preserve"><value>The whole user data of the device is saved, not only the network settings: values of other areas that were changed are saved too.</value></data>
+  <data name="Net_ConfirmContinue" xml:space="preserve"><value>Continue?</value></data>
+  <data name="Net_BusyApplying" xml:space="preserve"><value>Applying the settings...</value></data>
+  <data name="Net_BusySaving" xml:space="preserve"><value>Saving to the device...</value></data>
+  <data name="Net_BusyReconnecting" xml:space="preserve"><value>Applying and connecting again over {0}...</value></data>
+  <data name="Net_ReconnectFailed" xml:space="preserve"><value>The device has new network settings and did not answer at {0}. The connection is closed. Connect again from the Connection Window; the new address is filled in there.</value></data>
+  <data name="Msg_NetworkApplied" xml:space="preserve"><value>Network: the settings were applied.</value></data>
+  <data name="Msg_NetworkSaved" xml:space="preserve"><value>Network: the settings were applied and saved to the device.</value></data>
+  <data name="Msg_NetworkSetRejected" xml:space="preserve"><value>Network: the device did not accept the settings ({0}).</value></data>
+  <data name="Msg_NetworkApplyFailed" xml:space="preserve"><value>Network: the settings were not applied ({0}).</value></data>
+  <data name="Msg_NetworkSaveFailed" xml:space="preserve"><value>Network: the settings were not saved ({0}).</value></data>
+  <data name="Net_Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Net_ApplyToolTip" xml:space="preserve"><value>Sends the changed settings and makes the device use them. They are not saved: after a reset the device uses the saved settings again.</value></data>
+  <data name="Net_SaveToolTip" xml:space="preserve"><value>Makes the device use the settings and saves them with the whole user data of the device.</value></data>
 </root>

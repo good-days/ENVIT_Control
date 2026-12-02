@@ -1,10 +1,10 @@
 # ENVIT Control — Implementation Plan
 
-작성일 2026-12-01 · 최종 개정 2026-12-02 (11차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
+작성일 2026-12-01 · 최종 개정 2026-12-02 (12차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
 
 개정 이력: [Implementation Plan Revision History](Implementation%20Plan%20Revision%20History.md)
 
-상태: Phase 1을 `develop`에 Merge했다(`v00.01.00`, 2026-12-02). Phase 2를 `develop`에 Merge했다(`v00.02.00`, 2026-12-02). Phase 3을 `develop`에 Merge했다(`v00.03.00`, 2026-12-02). Phase 4를 연속 진행(`CLAUDE.md` §5.6)으로 시작했다. 미결 항목과 확인이 필요한 항목은 §10.1에서 번호로 관리한다.
+상태: Phase 1을 `develop`에 Merge했다(`v00.01.00`, 2026-12-02). Phase 2를 `develop`에 Merge했다(`v00.02.00`, 2026-12-02). Phase 3을 `develop`에 Merge했다(`v00.03.00`, 2026-12-02). Phase 4를 연속 진행(`CLAUDE.md` §5.6)으로 마지막 Version(`v00.03.04`)까지 구현하고 장비 검사를 했다(2026-12-02). `develop` Merge 전이다. 미결 항목과 확인이 필요한 항목은 §10.1에서 번호로 관리한다.
 
 ## 1. 목적과 범위
 
@@ -247,7 +247,7 @@ TCP 연결 실패는 원인을 구분해 알린다.
 
 | 실패 | 경우 | 근거 |
 |---|---|---|
-| 거부 | Device가 UDP Mode이다, Port가 다르다, 또는 다른 Program이 연결 중이다 | 앞의 둘은 실측(2026-12-02, `PSU_MAIN_APP v00.09.14`): 약 2 s 뒤 `ConnectionRefused`. 셋째는 DLL `.xml`(TCP Mode에서 확인 필요) |
+| 거부 | Device가 UDP Mode이다, Port가 다르다, 또는 다른 Program이 연결 중이다 | 앞의 둘은 실측(2026-12-02, `PSU_MAIN_APP v00.09.14`): 약 2 s 뒤 `ConnectionRefused`. 셋째도 실측(2026-12-02, `v00.09.15`, TCP Mode에서 연결 중 두 번째 연결): `ConnectionRefused`이고 첫 연결은 유지된다(Test Case `v00.03.04` 15) |
 | 시간 초과 | 주소에 Device가 없다 | DLL `.xml` `M:...EnvitTcpTransport.#ctor` |
 | 도달 불가 | 주소로 가는 Network가 없다 | 같은 곳 |
 
@@ -483,7 +483,7 @@ Version은 `v00.00.01`에서 시작한다. Phase 하나가 `develop` Merge 하�
 
 - 범위 검토의 결정: D34(Configuration Window를 Main Window와 함께 조작), D35(구현 전의 Tab은 비활성), D36(Network Tab의 Button).
 - 파일 형식: `settings.json`의 형식은 바뀌지 않는다. 새 설정으로 다시 연결되면 값만 갱신한다(D24).
-- 장비 검사는 마지막 Version에서 한 번에 한다. Network 설정을 바꾸는 검사(TCP 전환, IP 변경)는 RAM의 설정을 바꿨다가 되돌리며, 시작 전에 알리고 허락받은 항목만 한다. Save(Flash 기록)는 허락받은 경우에만 한다. Phase 1의 보류(TCP 연결, 두 번째 연결 거부)를 여기서 한다.
+- 장비 검사는 마지막 Version에서 한 번에 한다. Network 설정을 바꾸는 검사(TCP 전환, IP 변경)는 RAM의 설정을 바꿨다가 되돌리며, 시작 전에 알리고 허락받은 항목만 한다. Save(Flash 기록)는 허락받은 경우에만 한다. Phase 1의 보류(TCP 연결, 두 번째 연결 거부)를 여기서 한다. 결과와 실측한 시간은 Test Case `Prompt/TC/Phase_v00.03/v00.03.04_Add_network_apply_and_save.md` §2, §3에 있다.
 - Device와 DLL 동작에서 오는 한계(규칙 A): 바뀐 설정을 적용하면 응답 뒤 Ethernet Link가 끊기고 최대 3.5 s 안에 새 설정이 된다. UDP는 끊김을 알리지 않는다(Program이 다시 연결한다, §7.3). 다시 연결하면 관리자 영역이 잠겨 메모리의 Key로 다시 Unlock한다(§6.2). Device는 Gateway와 Subnet의 관계, PC에서 닿는지를 검사하지 않는다(잘못 넣으면 Serial로 고쳐야 한다). Apply는 RAM에만 적용하고 Save는 User Data 전체를 저장한다. TCP는 연결을 하나만 받는다. MAC은 읽기 전용으로 둔다(`Eth.SetMac`은 쓰지 않는다).
 
 ### 의존 관계

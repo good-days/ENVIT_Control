@@ -16,8 +16,17 @@ public sealed class NetworkTabViewModelTests : IDisposable
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
 
+    private static readonly EthernetLink Udp = new(EthernetProtocol.Udp, IPAddress.Parse("192.168.0.100"), 1000);
+
+    private static readonly SessionOptions Quick = new()
+    {
+        ReconnectTimeout = TimeSpan.FromMilliseconds(300),
+        ReconnectRetryDelay = TimeSpan.FromMilliseconds(5),
+    };
+
     private readonly List<IDisposable> _cleanup = [];
     private readonly List<(MessageLevel Level, string Text)> _log = [];
+    private readonly FakeDialogs _dialogs = new();
 
     public void Dispose()
     {
@@ -34,10 +43,10 @@ public sealed class NetworkTabViewModelTests : IDisposable
         string mask = "255.255.255.0", string gateway = "0.0.0.0") =>
         new(mode, port, IPAddress.Parse(address), IPAddress.Parse(mask), IPAddress.Parse(gateway));
 
-    private DeviceSession Connect(SimulatedDevice device, AccessMode mode = AccessMode.User)
+    private DeviceSession Connect(SimulatedDevice device, AccessMode mode = AccessMode.User, LinkSettings? link = null)
     {
-        DeviceSession session = new SessionConnector(new FakeConnector(device.Open))
-            .Connect(new SerialLink("COM10"), mode, mode == AccessMode.Admin ? device.MasterKey : null).Session!;
+        DeviceSession session = new SessionConnector(new FakeConnector(device.Open), Quick)
+            .Connect(link ?? new SerialLink("COM10"), mode, mode == AccessMode.Admin ? device.MasterKey : null).Session!;
         _cleanup.Add(session);
         return session;
     }
@@ -58,10 +67,14 @@ public sealed class NetworkTabViewModelTests : IDisposable
         }
     }
 
-    private NetworkTabViewModel Create(SimulatedDevice device, out DeviceSession session, bool load = true)
+    private NetworkTabViewModel Create(SimulatedDevice device, out DeviceSession session, bool load = true, LinkSettings? link = null)
     {
-        session = Connect(device);
-        var vm = new NetworkTabViewModel(session, action => action(), Log);
+        session = Connect(device, link: link);
+        var vm = new NetworkTabViewModel(session, action => action(), Log, _dialogs)
+        {
+            // A PC in the subnet of the default device address, unless a test says otherwise.
+            HostAddresses = () => [(IPAddress.Parse("192.168.0.10"), IPAddress.Parse("255.255.255.0"))],
+        };
         _cleanup.Add(vm);
         if (load)
         {
@@ -323,12 +336,260 @@ public sealed class NetworkTabViewModelTests : IDisposable
         Assert.Equal(["UDP", "TCP"], vm.Modes.Select(m => m.Label));       // names of the protocol
     }
 
+    // ---- Apply and Save (Plan section 7.3, D36; Instruction v00.03.04) ----
+
+    private static Task Apply(NetworkTabViewModel vm) => vm.ApplyCommand.ExecuteAsync(null).WaitAsync(Wait);
+
+    private static Task Save(NetworkTabViewModel vm) => vm.SaveCommand.ExecuteAsync(null).WaitAsync(Wait);
+
+    [Fact]
+    public void Apply_NeedsSomethingThatWaits_AndSaveDoesNot()
+    {
+        var device = SimulatedDevice.Provisioned();
+        NetworkTabViewModel vm = Create(device, out _);
+
+        Assert.False(vm.ApplyCommand.CanExecute(null));         // nothing edited, nothing pending
+        Assert.True(vm.SaveCommand.CanExecute(null));           // a save keeps what is in use
+
+        vm.PortText = "2000";
+        Assert.True(vm.ApplyCommand.CanExecute(null));
+
+        vm.PortText = "0";                                      // not a port
+        Assert.False(vm.ApplyCommand.CanExecute(null));
+        Assert.False(vm.SaveCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Apply_OverSerial_SendsTheChangedSettingsWithoutAsking()
+    {
+        var device = SimulatedDevice.Provisioned();
+        NetworkTabViewModel vm = Create(device, out DeviceSession session);
+        int calls = device.Calls.Count;
+        vm.Mode = vm.Modes[1];
+        vm.AddressText = "192.168.0.101";
+
+        await Apply(vm);
+
+        NetworkSettings wanted = Settings(EthernetProtocol.Tcp, address: "192.168.0.101");
+        Assert.Empty(_dialogs.Confirmations);                   // the serial link stays: nothing to ask
+        Assert.Equal(
+            ["SetNetworkSettings", "GetNetworkSettings", "GetNetworkStatus", "ApplyNetworkSettings", "GetNetworkSettings", "GetNetworkStatus"],
+            device.Calls.Skip(calls));
+        Assert.Equal(wanted, device.NetworkInUse);
+        Assert.Equal(Settings(), device.NetworkSaved);          // applied, not saved
+        Assert.Equal(new SerialLink("COM10"), session.Link);
+        Assert.False(vm.HasEdits);
+        Assert.False(vm.IsPending);
+        Assert.Equal("In use now: TCP 192.168.0.101:1000, subnet mask 255.255.255.0, gateway none", vm.InUseText);
+        Assert.Equal(["Network: the settings were applied."], Messages());
+        Assert.False(vm.IsBusy);
+        Assert.False(vm.IsWorking);
+        Assert.False(vm.ApplyCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Apply_WhatWaitsOnTheDevice_SendsNoSet()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.NetworkInRam = Settings(port: 2000);             // set before and not applied
+        NetworkTabViewModel vm = Create(device, out _);
+        int calls = device.Calls.Count;
+        Assert.True(vm.ApplyCommand.CanExecute(null));
+
+        await Apply(vm);
+
+        Assert.DoesNotContain("SetNetworkSettings", device.Calls.Skip(calls));
+        Assert.Equal(Settings(port: 2000), device.NetworkInUse);
+        Assert.False(vm.IsPending);
+    }
+
+    [Fact]
+    public async Task Apply_OverEthernet_AsksFirstAndGoesOnWithTheNewLink()
+    {
+        var device = SimulatedDevice.Provisioned();
+        NetworkTabViewModel vm = Create(device, out DeviceSession session, link: Udp);
+        vm.AddressText = "192.168.0.101";
+        vm.PortText = "1001";
+
+        // Cancel: nothing is sent.
+        _dialogs.ConfirmAnswer = false;
+        int calls = device.Calls.Count;
+        await Apply(vm);
+        Assert.Equal(calls, device.Calls.Count);
+        Assert.Equal("192.168.0.101", vm.AddressText);
+        (string title, string message) = Assert.Single(_dialogs.Confirmations);
+        Assert.Equal("Network", title);
+        Assert.Equal(
+            "The device will use the new settings and this connection breaks. The program connects again over UDP 192.168.0.101:1001."
+            + Environment.NewLine + Environment.NewLine + "Continue?",
+            message);
+
+        // OK: the settings are applied and the session goes on over the new link.
+        _dialogs.ConfirmAnswer = true;
+        await Apply(vm);
+
+        Assert.Equal(new EthernetLink(EthernetProtocol.Udp, IPAddress.Parse("192.168.0.101"), 1001), session.Link);
+        Assert.False(session.IsLinkLost);
+        Assert.False(vm.HasEdits);
+        Assert.False(vm.IsPending);
+        Assert.Equal("In use now: UDP 192.168.0.101:1001, subnet mask 255.255.255.0, gateway none", vm.InUseText);
+        Assert.Equal(["Network: the settings were applied."], Messages());
+        Assert.Empty(_dialogs.Notices);
+    }
+
+    [Fact]
+    public async Task Apply_AnAddressThisPcCannotReach_IsWarnedAbout()
+    {
+        var device = SimulatedDevice.Provisioned();
+        NetworkTabViewModel vm = Create(device, out _, link: Udp);
+        vm.HostAddresses = () =>
+        [
+            (IPAddress.Parse("192.168.0.10"), IPAddress.Parse("255.255.255.0")),
+            (IPAddress.Parse("10.20.30.40"), IPAddress.Parse("255.255.0.0")),
+        ];
+        vm.AddressText = "192.168.5.100";
+        _dialogs.ConfirmAnswer = false;
+
+        await Apply(vm);
+
+        string message = Assert.Single(_dialogs.Confirmations).Message;
+        Assert.Contains(
+            "Warning: 192.168.5.100 is not in a subnet of this PC (192.168.0.10, 10.20.30.40). The device may not answer there; "
+            + "it then has to be set over the serial link.",
+            message);
+        Assert.Equal(Settings(), device.NetworkInRam);          // cancelled: nothing sent
+
+        // An address in the second subnet of the PC is not warned about.
+        _dialogs.Confirmations.Clear();
+        vm.AddressText = "10.20.1.1";
+        vm.SubnetMaskText = "255.255.0.0";
+        await Apply(vm);
+        Assert.DoesNotContain("Warning", Assert.Single(_dialogs.Confirmations).Message);
+    }
+
+    [Fact]
+    public async Task Apply_WhenThePcAddressesAreNotKnown_AsksWithoutTheWarning()
+    {
+        NetworkTabViewModel vm = Create(SimulatedDevice.Provisioned(), out _, link: Udp);
+        vm.HostAddresses = () => [];
+        vm.AddressText = "172.16.0.5";
+        _dialogs.ConfirmAnswer = false;
+
+        await Apply(vm);
+
+        Assert.DoesNotContain("Warning", Assert.Single(_dialogs.Confirmations).Message);
+    }
+
+    [Fact]
+    public async Task Save_AsksAlwaysAndSavesTheWholeUserData()
+    {
+        var device = SimulatedDevice.Provisioned();
+        NetworkTabViewModel vm = Create(device, out DeviceSession session);
+        vm.GatewayText = "192.168.0.1";
+
+        await Save(vm);
+
+        string message = Assert.Single(_dialogs.Confirmations).Message;
+        Assert.Equal(
+            "The whole user data of the device is saved, not only the network settings: values of other areas that were changed are saved too."
+            + Environment.NewLine + Environment.NewLine + "Continue?",
+            message);                                           // over serial: no word about a broken connection
+        Assert.Equal(1, device.SaveCount);
+        Assert.Equal(Settings(gateway: "192.168.0.1"), device.NetworkSaved);
+        Assert.Equal(Settings(gateway: "192.168.0.1"), device.NetworkInUse);
+        Assert.Equal(["Network: the settings were applied and saved to the device."], Messages());
+        Assert.Equal(new SerialLink("COM10"), session.Link);
+
+        // Without a change the save is still asked and made.
+        await Save(vm);
+        Assert.Equal(2, _dialogs.Confirmations.Count);
+        Assert.Equal(2, device.SaveCount);
+
+        // Cancel: no save.
+        _dialogs.ConfirmAnswer = false;
+        await Save(vm);
+        Assert.Equal(2, device.SaveCount);
+    }
+
+    [Fact]
+    public async Task Save_OverEthernetWithAChange_NamesBothInOneQuestion()
+    {
+        var device = SimulatedDevice.Provisioned();
+        NetworkTabViewModel vm = Create(device, out DeviceSession session, link: Udp);
+        vm.Mode = vm.Modes[1];
+
+        await Save(vm);
+
+        string message = Assert.Single(_dialogs.Confirmations).Message;
+        Assert.StartsWith("The device will use the new settings and this connection breaks. The program connects again over TCP 192.168.0.100:1000.", message);
+        Assert.Contains("The whole user data of the device is saved", message);
+        Assert.Equal("TCP 192.168.0.100:1000", session.Link.DisplayName);
+        Assert.Equal(EthernetProtocol.Tcp, device.NetworkSaved.Mode);
+        Assert.Equal(1, device.SaveCount);
+    }
+
+    [Fact]
+    public async Task Apply_TheDeviceDoesNotAcceptTheSettings_KeepsTheFields()
+    {
+        var device = SimulatedDevice.Provisioned();
+        NetworkTabViewModel vm = Create(device, out _);
+        vm.PortText = "2000";
+        device.Fault = method => method == "SetNetworkSettings"
+            ? new DeviceException(DeviceFailure.Rejected, 0xE0, "nak", null, RejectCode.Range) : null;
+
+        await Apply(vm);
+
+        Assert.Equal(("2000", EditState.Edited), (vm.PortText, vm.PortState));
+        Assert.DoesNotContain("ApplyNetworkSettings", device.Calls);
+        Assert.Equal(["Network: the device did not accept the settings (value or channel out of range)."], Messages());
+        Assert.Equal(MessageLevel.Warning, _log[0].Level);
+        Assert.False(vm.IsBusy);
+        Assert.False(vm.IsWorking);
+    }
+
+    [Fact]
+    public async Task Save_Failed_TellsItAndShowsThatTheSettingsWait()
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.SaveFails = true;
+        NetworkTabViewModel vm = Create(device, out _);
+        vm.PortText = "2000";
+
+        await Save(vm);
+
+        Assert.Equal(["Network: the settings were not saved (the device tried and failed)."], Messages());
+        Assert.Equal(Settings(port: 2000), device.NetworkInRam);    // sent to the RAM, not applied
+        Assert.Equal(Settings(), device.NetworkInUse);
+        Assert.True(vm.IsPending);
+        Assert.Equal("2000", vm.PortText);
+        Assert.False(vm.HasEdits);                                  // the field is what the device has in RAM now
+        Assert.True(vm.ApplyCommand.CanExecute(null));              // it can be applied without a save
+    }
+
+    [Fact]
+    public async Task Apply_TheDeviceCannotBeReachedAgain_EndsTheConnection()
+    {
+        var device = SimulatedDevice.Provisioned();
+        NetworkTabViewModel vm = Create(device, out DeviceSession session, link: Udp);
+        var ended = new List<LinkSettings>();
+        vm.ConnectionEnded += (_, link) => ended.Add(link);
+        vm.AddressText = "192.168.0.101";
+        device.Fault = method => device.NetworkApplyCount > 0 ? new DeviceException(DeviceFailure.Timeout, 0, "no answer") : null;
+
+        await Apply(vm);
+
+        Assert.Equal([new EthernetLink(EthernetProtocol.Udp, IPAddress.Parse("192.168.0.101"), 1000)], ended);
+        Assert.True(session.IsLinkLost);
+        Assert.False(vm.IsBusy);
+        Assert.Empty(Messages());           // the Main Window tells it once
+    }
+
     // ---- Configuration Window ----
 
     [Fact]
     public void Configuration_UserMode_HasTheNetworkTabOnly()
     {
-        var vm = new ConfigurationViewModel(Connect(SimulatedDevice.Provisioned()), action => action(), Log);
+        var vm = new ConfigurationViewModel(Connect(SimulatedDevice.Provisioned()), action => action(), Log, _dialogs);
         _cleanup.Add(vm);
 
         Assert.Equal(["Network"], vm.Tabs.Select(t => t.Header));
@@ -341,7 +602,7 @@ public sealed class NetworkTabViewModelTests : IDisposable
     [Fact]
     public void Configuration_AdminMode_NamesEveryTabAndOpensTheOnesThatAreBuilt()
     {
-        var vm = new ConfigurationViewModel(Connect(SimulatedDevice.Provisioned(), AccessMode.Admin), action => action(), Log);
+        var vm = new ConfigurationViewModel(Connect(SimulatedDevice.Provisioned(), AccessMode.Admin), action => action(), Log, _dialogs);
         _cleanup.Add(vm);
 
         Assert.Equal(["Network", "Calibration", "Update", "Factory", "PSU", "System"], vm.Tabs.Select(t => t.Header));
@@ -353,7 +614,7 @@ public sealed class NetworkTabViewModelTests : IDisposable
     public async Task Configuration_Opened_ReadsTheTabInFrontOnce()
     {
         var device = SimulatedDevice.Provisioned();
-        var vm = new ConfigurationViewModel(Connect(device), action => action(), Log);
+        var vm = new ConfigurationViewModel(Connect(device), action => action(), Log, _dialogs);
         _cleanup.Add(vm);
         int closed = 0;
         vm.CloseRequested += (_, _) => closed++;
