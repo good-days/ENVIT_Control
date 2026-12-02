@@ -57,6 +57,34 @@ public interface IControlDevice : IDisposable
     /// <summary>Operation mode (0xF4).</summary>
     OperationMode GetOperationMode();
 
+    // ---- user area: Continuous brightness and on / off (Instruction v00.01.01). The bootloader knows none of them.
+    //      A set command answers the values the device uses afterwards, and enters the Continuous mode. ----
+
+    /// <summary>Continuous brightness of every LED channel of the device (0xCC), index = channel.</summary>
+    IReadOnlyList<int> GetBrightnessAll();
+
+    /// <summary>Sets the Continuous brightness of one channel, 0 to the brightness maximum (0xCC). Rejected as Range
+    /// for a value or channel out of range, and as State while the verification runs or the device is abnormal.</summary>
+    int SetBrightness(int channel, int value);
+
+    /// <summary>Sets the Continuous brightness of every usable channel, all or nothing (0xCC). Rejected as State
+    /// when no channel is usable.</summary>
+    IReadOnlyList<int> SetBrightnessAll(int value);
+
+    /// <summary>Switches the output of a channel on or off (0xCD: the same output as the PSU on / off, Plan D20).
+    /// On is rejected as State when the output cannot switch on. The actual state follows a little later.</summary>
+    OutputSwitch SetOutput(int channel, bool on);
+
+    /// <summary>On / off state of all channels (0x99).</summary>
+    OutputMask GetOutputMask();
+
+    /// <summary>PSU state (0x97).</summary>
+    PsuState GetPsuState();
+
+    /// <summary>Saves the whole user data with the mode and the outputs on at this moment (0xFF). Takes up to about
+    /// 4 s. Rejected as Fail when the save failed.</summary>
+    void SaveUserData();
+
     // ---- administrator area: rejected as UnknownCommand while locked ----
 
     /// <summary>Name of the running firmware (0x71): <see cref="FirmwareNames"/>.</summary>

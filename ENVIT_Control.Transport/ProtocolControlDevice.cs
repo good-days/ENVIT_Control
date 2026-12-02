@@ -63,7 +63,67 @@ public sealed class ProtocolControlDevice : IControlDevice
 
     public OperationMode GetOperationMode() => (OperationMode)(int)Call(() => _device.Sys.GetOperMode());
 
+    public IReadOnlyList<int> GetBrightnessAll() => ToInts(Call(() => _device.Led.GetContBrightAll()));
+
+    public int SetBrightness(int channel, int value)
+    {
+        byte ch = ToChannel(channel);
+        ushort brt = ToBrightness(value);
+        return Call(() => _device.Led.SetContBright(ch, brt));
+    }
+
+    public IReadOnlyList<int> SetBrightnessAll(int value)
+    {
+        ushort brt = ToBrightness(value);
+        return ToInts(Call(() => _device.Led.SetContBrightAll(brt)));
+    }
+
+    public OutputSwitch SetOutput(int channel, bool on)
+    {
+        byte ch = ToChannel(channel);
+        EnvitPsOnOffState state = Call(() => _device.Led.SetContOnOff(ch, on));
+        return new OutputSwitch(state.Ch, state.OnReq, state.OnAct);
+    }
+
+    public OutputMask GetOutputMask()
+    {
+        EnvitPsOnOffMask mask = Call(() => _device.Ps.GetOnOffMask());
+        return new OutputMask(mask.OnReq, mask.OnAct);
+    }
+
+    public PsuState GetPsuState()
+    {
+        EnvitPsState state = Call(() => _device.Ps.GetState());
+        return new PsuState(
+            VerifyRunning: state.VerifyState == EnvitPsVerifyState.Running,
+            OutputsReleased: state.Ginh,
+            Usable: state.Usable,
+            Lost: state.Lost,
+            Fault: state.Fault,
+            Abnormal: (PsuAbnormal)(int)state.Abnormal);
+    }
+
+    public void SaveUserData() => Call(() => _device.Sys.SaveUserData());
+
     public string GetFirmwareName() => ToText(Call(() => _device.AdminSys.GetFwName()));
+
+    /// <summary>The protocol has channels 0 to 31; the device checks whether the channel exists.</summary>
+    private static byte ToChannel(int channel)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(channel);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(channel, 31);
+        return (byte)channel;
+    }
+
+    /// <summary>The wire carries 16 bits; the device checks the brightness maximum.</summary>
+    private static ushort ToBrightness(int value)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(value);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, ushort.MaxValue);
+        return (ushort)value;
+    }
+
+    private static IReadOnlyList<int> ToInts(IReadOnlyList<ushort> values) => [.. values.Select(v => (int)v)];
 
     public void Dispose()
     {

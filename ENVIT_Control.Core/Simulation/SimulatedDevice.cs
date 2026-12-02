@@ -15,6 +15,13 @@ public sealed class SimulatedDevice : IControlDevice
     public const byte CommandOperationMode = 0xF4;
     public const byte CommandAdmin = 0xFE;
     public const byte CommandFirmwareName = 0x71;
+    public const byte CommandBrightness = 0xCC;
+    public const byte CommandOutput = 0xCD;
+    public const byte CommandOutputMask = 0x99;
+    public const byte CommandPsuState = 0x97;
+    public const byte CommandSave = 0xFF;
+
+    private readonly int[] _brightness = new int[32];
 
     private readonly System.Threading.Lock _lock = new();
     private readonly List<string> _calls = [];
@@ -159,6 +166,184 @@ public sealed class SimulatedDevice : IControlDevice
         }
 
         return Leave(CommandOperationMode, OperationMode);
+    }
+
+    // ---- Continuous brightness, on / off, PSU state, save (Instruction v00.01.01 section 5) ----
+
+    /// <summary>Brightness of the LED channels of the device, index = channel.</summary>
+    public IReadOnlyList<int> Brightness => [.. _brightness.Take(Info.LedChannels)];
+
+    /// <summary>Channels requested on, bit c = channel c.</summary>
+    public uint OutputsRequested { get; set; }
+
+    /// <summary>Channels that are on: requested, usable, not lost, the device operable, and with the rule of the
+    /// firmware for brightness 0.</summary>
+    public uint OutputsOn
+    {
+        get
+        {
+            if (Abnormal != PsuAbnormal.None || VerifyRunning)
+            {
+                return 0;
+            }
+
+            uint on = OutputsRequested & Usable & ~LostChannels;
+            if (SwitchesOffDarkChannels)
+            {
+                for (int c = 0; c < 32; c++)
+                {
+                    if (_brightness[c] == 0)
+                    {
+                        on &= ~(1u << c);
+                    }
+                }
+            }
+
+            return on;
+        }
+    }
+
+    /// <summary>True: firmware v00.09.15 and later, a channel with brightness 0 stays off while it is requested on.
+    /// False: firmware v00.09.14.</summary>
+    public bool SwitchesOffDarkChannels { get; set; }
+
+    /// <summary>Usable channels. Null: every LED channel of the device.</summary>
+    public uint? UsableChannels { get; set; }
+
+    public uint LostChannels { get; set; }
+
+    public uint FaultChannels { get; set; }
+
+    public PsuAbnormal Abnormal { get; set; }
+
+    public bool VerifyRunning { get; set; }
+
+    /// <summary>Number of saves the device accepted.</summary>
+    public int SaveCount { get; private set; }
+
+    /// <summary>True: the save is rejected as Fail.</summary>
+    public bool SaveFails { get; set; }
+
+    private uint Usable => UsableChannels ?? (Info.LedChannels >= 32 ? uint.MaxValue : (1u << Info.LedChannels) - 1);
+
+    public IReadOnlyList<int> GetBrightnessAll()
+    {
+        Enter(nameof(GetBrightnessAll), CommandBrightness);
+        RejectInBootloader(CommandBrightness);
+        return Leave(CommandBrightness, Brightness);
+    }
+
+    public int SetBrightness(int channel, int value)
+    {
+        Enter(nameof(SetBrightness), CommandBrightness);
+        RejectInBootloader(CommandBrightness);
+
+        // Range first: a rejected request leaves the mode unchanged. A channel without a module has no model.
+        if (channel < 0 || channel >= Info.LedChannels || value < 0 || value > Info.BrightnessMax)
+        {
+            throw Reject(CommandBrightness, RejectCode.Range);
+        }
+
+        OperationMode = OperationMode.Continuous;
+        RejectWhileNotOperable(CommandBrightness);
+        _brightness[channel] = value;
+        return Leave(CommandBrightness, value);
+    }
+
+    public IReadOnlyList<int> SetBrightnessAll(int value)
+    {
+        Enter(nameof(SetBrightnessAll), CommandBrightness);
+        RejectInBootloader(CommandBrightness);
+        if (value < 0 || value > Info.BrightnessMax)
+        {
+            throw Reject(CommandBrightness, RejectCode.Range);
+        }
+
+        OperationMode = OperationMode.Continuous;
+        RejectWhileNotOperable(CommandBrightness);
+        uint usable = Usable & ~LostChannels;
+        if (usable == 0)
+        {
+            throw Reject(CommandBrightness, RejectCode.State);
+        }
+
+        for (int c = 0; c < Info.LedChannels; c++)
+        {
+            if ((usable & (1u << c)) != 0)
+            {
+                _brightness[c] = value;
+            }
+        }
+
+        return Leave(CommandBrightness, Brightness);
+    }
+
+    public OutputSwitch SetOutput(int channel, bool on)
+    {
+        Enter(nameof(SetOutput), CommandOutput);
+        RejectInBootloader(CommandOutput);
+        if (channel is < 0 or > 31)
+        {
+            throw Reject(CommandOutput, RejectCode.Range);
+        }
+
+        OperationMode = OperationMode.Continuous;
+        uint bit = 1u << channel;
+        if (VerifyRunning || (on && (Abnormal != PsuAbnormal.None || (Usable & ~LostChannels & bit) == 0)))
+        {
+            // Switching off is accepted in every state once the verification has ended.
+            throw Reject(CommandOutput, RejectCode.State);
+        }
+
+        OutputsRequested = on ? OutputsRequested | bit : OutputsRequested & ~bit;
+        return Leave(CommandOutput, new OutputSwitch(channel, on, (OutputsOn & bit) != 0));
+    }
+
+    public OutputMask GetOutputMask()
+    {
+        Enter(nameof(GetOutputMask), CommandOutputMask);
+        RejectInBootloader(CommandOutputMask);
+        return Leave(CommandOutputMask, new OutputMask(OutputsRequested, OutputsOn));
+    }
+
+    public PsuState GetPsuState()
+    {
+        Enter(nameof(GetPsuState), CommandPsuState);
+        RejectInBootloader(CommandPsuState);
+        return Leave(CommandPsuState, new PsuState(
+            VerifyRunning, Abnormal == PsuAbnormal.None && !VerifyRunning, Usable, LostChannels, FaultChannels, Abnormal));
+    }
+
+    public void SaveUserData()
+    {
+        Enter(nameof(SaveUserData), CommandSave);
+        RejectInBootloader(CommandSave);
+        if (SaveFails)
+        {
+            throw Reject(CommandSave, RejectCode.Fail);
+        }
+
+        SaveCount++;
+        Leave(CommandSave, true);
+    }
+
+    /// <summary>Sets a brightness as if it had been set before the connection.</summary>
+    public void Preset(int channel, int brightness) => _brightness[channel] = brightness;
+
+    private void RejectInBootloader(byte command)
+    {
+        if (IsBootloader)
+        {
+            throw Reject(command, RejectCode.UnknownCommand);
+        }
+    }
+
+    private void RejectWhileNotOperable(byte command)
+    {
+        if (VerifyRunning || Abnormal != PsuAbnormal.None)
+        {
+            throw Reject(command, RejectCode.State);
+        }
     }
 
     public string GetFirmwareName()
