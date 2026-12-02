@@ -4,7 +4,7 @@
         xmlns:l="clr-namespace:ENVIT_Control.Localization"
         xmlns:vm="clr-namespace:ENVIT_Control.ViewModels"
         Title="{Binding Title}"
-        Icon="/Assets/icon.png"
+        Icon="/ENVIT_Control;component/Assets/icon.png"
         Style="{StaticResource Window.Base}"
         Width="360" SizeToContent="Height" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen">
@@ -85,7 +85,7 @@
                     IsDefault="True" Height="36" FontSize="14" Margin="0,18,0,0" />
 
             <!-- Icon: held for three seconds, it asks for the key of Admin Mode (Plan D16). No hint is shown. -->
-            <Image x:Name="AdminIcon" Source="/Assets/icon.png" Height="56" Margin="0,16,0,0" HorizontalAlignment="Center"
+            <Image x:Name="AdminIcon" Source="/ENVIT_Control;component/Assets/icon.png" Height="56" Margin="0,16,0,0" HorizontalAlignment="Center"
                    RenderOptions.BitmapScalingMode="HighQuality"
                    MouseLeftButtonDown="OnIconDown" MouseLeftButtonUp="OnIconUp" MouseLeave="OnIconLeave" />
         </StackPanel>

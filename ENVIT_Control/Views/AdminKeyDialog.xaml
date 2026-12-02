@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="clr-namespace:ENVIT_Control.Localization"
         Title="{l:Tr Key_Title}"
-        Icon="/Assets/icon.png"
+        Icon="/ENVIT_Control;component/Assets/icon.png"
         Style="{StaticResource Window.Base}"
         Background="{StaticResource Brush.Card}"
         Width="380" SizeToContent="Height" ResizeMode="NoResize"

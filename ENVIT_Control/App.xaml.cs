@@ -53,11 +53,15 @@ public partial class App : Application
 
     private void ShowMainWindow(DeviceSession session)
     {
-        var window = new MainWindow(session);
+        // Events of the session come from the worker thread: the view model gets a way to the UI thread.
+        var viewModel = new MainViewModel(session, _dialogs, action => Dispatcher.BeginInvoke(action));
+        var window = new MainWindow(viewModel);
         window.Closed += async (_, _) =>
         {
+            viewModel.Dispose();
             try
             {
+                // Admin Mode: the administrator area is locked before the link closes (Plan section 6.2).
                 await session.CloseAsync();
             }
             finally
@@ -67,5 +71,6 @@ public partial class App : Application
         };
         MainWindow = window;
         window.Show();
+        viewModel.Start();
     }
 }

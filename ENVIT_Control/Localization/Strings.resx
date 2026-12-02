@@ -20,8 +20,8 @@
   <data name="Conn_Invalid_Port" xml:space="preserve"><value>Enter a port of 1 to 65535.</value></data>
   <data name="Conn_Fail_PortNotFound" xml:space="preserve"><value>{0}: the port could not be opened.</value></data>
   <data name="Conn_Fail_PortInUse" xml:space="preserve"><value>{0}: the port is in use by another program.</value></data>
-  <data name="Conn_Fail_TcpRefused" xml:space="preserve"><value>{0}: refused. Another program may be connected to the device.</value></data>
-  <data name="Conn_Fail_TcpTimedOut" xml:space="preserve"><value>{0}: no answer. Check the address, the port and the TCP mode of the device.</value></data>
+  <data name="Conn_Fail_TcpRefused" xml:space="preserve"><value>{0}: refused. The device may be in UDP mode or use another port, or another program is connected to it.</value></data>
+  <data name="Conn_Fail_TcpTimedOut" xml:space="preserve"><value>{0}: no answer. Check the address and the network.</value></data>
   <data name="Conn_Fail_Unreachable" xml:space="preserve"><value>{0}: the address cannot be reached. Check the network.</value></data>
   <data name="Conn_Fail_Other" xml:space="preserve"><value>{0}: the link could not be opened.</value></data>
   <data name="Conn_Fail_NoResponse" xml:space="preserve"><value>{0}: the device did not answer.</value></data>
@@ -41,4 +41,40 @@ A device in recovery mode accepts the master key only.</value></data>
   <data name="Key_Connect" xml:space="preserve"><value>Connect</value></data>
   <data name="Key_Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Key_Invalid" xml:space="preserve"><value>The key must be 4 to 32 characters.</value></data>
+  <!-- Main Window -->
+  <data name="Main_DataSave" xml:space="preserve"><value>Data Save</value></data>
+  <data name="Main_Configuration" xml:space="preserve"><value>Configuration</value></data>
+  <data name="Main_Disconnect" xml:space="preserve"><value>Disconnect</value></data>
+  <data name="Main_LangKorean" xml:space="preserve"><value>KO</value></data>
+  <data name="Main_LangToolTip" xml:space="preserve"><value>Switch between English and Korean</value></data>
+  <data name="Main_ModeUser" xml:space="preserve"><value>User Mode</value></data>
+  <data name="Main_ModeAdmin" xml:space="preserve"><value>Admin Mode</value></data>
+  <data name="Main_Bootloader" xml:space="preserve"><value>Bootloader</value></data>
+  <data name="Main_DeviceTitle" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="Main_RecoveryBanner" xml:space="preserve"><value>The device is in recovery mode. Only the firmware update is available.</value></data>
+  <data name="Main_Trigger" xml:space="preserve"><value>Trigger</value></data>
+  <data name="Main_InternalTrigger" xml:space="preserve"><value>Internal Trigger</value></data>
+  <data name="Main_TriggerInput" xml:space="preserve"><value>Trigger Input</value></data>
+  <data name="Main_TriggerOutput" xml:space="preserve"><value>Trigger Output</value></data>
+  <data name="Main_LedControl" xml:space="preserve"><value>LED Control ({0})</value></data>
+  <data name="Main_Continuous" xml:space="preserve"><value>Continuous</value></data>
+  <data name="Main_Strobe" xml:space="preserve"><value>Strobe</value></data>
+  <data name="Main_Sequential" xml:space="preserve"><value>Sequential</value></data>
+  <data name="Main_NotSupported" xml:space="preserve"><value>Not supported</value></data>
+  <data name="Main_NotAvailableInRecovery" xml:space="preserve"><value>Not available in recovery mode</value></data>
+  <data name="Main_ChannelIn" xml:space="preserve"><value>IN {0}</value></data>
+  <data name="Main_ChannelOut" xml:space="preserve"><value>OUT {0}</value></data>
+  <data name="Main_ChannelLed" xml:space="preserve"><value>CH {0}</value></data>
+  <data name="Main_Log" xml:space="preserve"><value>Log</value></data>
+  <data name="Main_LogToggleToolTip" xml:space="preserve"><value>Show or hide the log</value></data>
+  <data name="Main_MessageLog" xml:space="preserve"><value>Message Log</value></data>
+  <data name="Main_ProtocolLog" xml:space="preserve"><value>Protocol Log</value></data>
+  <data name="Main_LinkLostTitle" xml:space="preserve"><value>Disconnected</value></data>
+  <data name="Msg_Connected" xml:space="preserve"><value>Connected to {0} in {1}.</value></data>
+  <data name="Msg_Device" xml:space="preserve"><value>Model {0}, S/N {1}, firmware {2}.</value></data>
+  <data name="Msg_Channels" xml:space="preserve"><value>LED channels {0}, trigger inputs {1}, trigger outputs {2}, motors {3}.</value></data>
+  <data name="Msg_Bootloader" xml:space="preserve"><value>The device is in recovery mode (bootloader {0}).</value></data>
+  <data name="Msg_Protocol" xml:space="preserve"><value>Protocol DLL {0}.</value></data>
+  <data name="Msg_ModeChanged" xml:space="preserve"><value>Operation mode: {0}.</value></data>
+  <data name="Msg_LinkLost" xml:space="preserve"><value>The connection to the device was lost.</value></data>
 </root>

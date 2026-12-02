@@ -37,10 +37,39 @@ public static class StringKeys
     // Key dialog.
     public const string KeyInvalid = "Key_Invalid";
 
+    // Main Window: texts made in C#.
+    public const string MainModeUser = "Main_ModeUser";
+    public const string MainModeAdmin = "Main_ModeAdmin";
+    public const string MainBootloader = "Main_Bootloader";
+    public const string MainDeviceTitle = "Main_DeviceTitle";
+    public const string MainLedControl = "Main_LedControl";
+    public const string MainContinuous = "Main_Continuous";
+    public const string MainStrobe = "Main_Strobe";
+    public const string MainSequential = "Main_Sequential";
+    public const string MainNotSupported = "Main_NotSupported";
+    public const string MainNotAvailableInRecovery = "Main_NotAvailableInRecovery";
+    public const string MainChannelIn = "Main_ChannelIn";
+    public const string MainChannelOut = "Main_ChannelOut";
+    public const string MainChannelLed = "Main_ChannelLed";
+    public const string MainLinkLostTitle = "Main_LinkLostTitle";
+
+    // Message Log lines.
+    public const string MsgConnected = "Msg_Connected";
+    public const string MsgDevice = "Msg_Device";
+    public const string MsgChannels = "Msg_Channels";
+    public const string MsgBootloader = "Msg_Bootloader";
+    public const string MsgProtocol = "Msg_Protocol";
+    public const string MsgModeChanged = "Msg_ModeChanged";
+    public const string MsgLinkLost = "Msg_LinkLost";
+
     /// <summary>Keys bound in XAML with {l:Tr ...}.</summary>
     public static IReadOnlyList<string> XamlOnly { get; } =
     [
         "Conn_Serial", "Conn_Ethernet", "Conn_Udp", "Conn_Tcp", "Conn_RefreshToolTip", "Conn_Connect",
         "Key_Title", "Key_Message", "Key_Connect", "Key_Cancel",
+        "Main_DataSave", "Main_Configuration", "Main_Disconnect", "Main_LangKorean", "Main_LangToolTip", "Main_RecoveryBanner",
+        "Main_Trigger", "Main_InternalTrigger", "Main_TriggerInput", "Main_TriggerOutput",
+        "Main_Continuous", "Main_Strobe", "Main_Sequential",
+        "Main_Log", "Main_LogToggleToolTip", "Main_MessageLog", "Main_ProtocolLog",
     ];
 }

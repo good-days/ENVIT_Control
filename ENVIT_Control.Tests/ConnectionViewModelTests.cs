@@ -198,8 +198,8 @@ public sealed class ConnectionViewModelTests : IDisposable
     [Theory]
     [InlineData(LinkOpenFailure.PortNotFound, "COM3: the port could not be opened.")]
     [InlineData(LinkOpenFailure.PortInUse, "COM3: the port is in use by another program.")]
-    [InlineData(LinkOpenFailure.Refused, "COM3: refused. Another program may be connected to the device.")]
-    [InlineData(LinkOpenFailure.TimedOut, "COM3: no answer. Check the address, the port and the TCP mode of the device.")]
+    [InlineData(LinkOpenFailure.Refused, "COM3: refused. The device may be in UDP mode or use another port, or another program is connected to it.")]
+    [InlineData(LinkOpenFailure.TimedOut, "COM3: no answer. Check the address and the network.")]
     [InlineData(LinkOpenFailure.Unreachable, "COM3: the address cannot be reached. Check the network.")]
     [InlineData(LinkOpenFailure.Other, "COM3: the link could not be opened.")]
     public async Task Connect_LinkThatDoesNotOpen_TellsWhy(LinkOpenFailure failure, string message)

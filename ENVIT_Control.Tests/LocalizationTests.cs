@@ -16,18 +16,20 @@ public sealed partial class LocalizationTests : IDisposable
 
     public static TheoryData<string> AllKeys()
     {
-        var keys = new TheoryData<string>();
+        // A key may be used from C# and from XAML: it is tested once.
+        var names = new SortedSet<string>(StringKeys.XamlOnly, StringComparer.Ordinal);
         foreach (FieldInfo field in typeof(StringKeys).GetFields(BindingFlags.Public | BindingFlags.Static))
         {
             if (field.IsLiteral && field.GetRawConstantValue() is string key)
             {
-                keys.Add(key);
+                names.Add(key);
             }
         }
 
-        foreach (string key in StringKeys.XamlOnly)
+        var keys = new TheoryData<string>();
+        foreach (string name in names)
         {
-            keys.Add(key);
+            keys.Add(name);
         }
 
         return keys;

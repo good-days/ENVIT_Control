@@ -1,6 +1,6 @@
 # ENVIT Control — Implementation Plan
 
-작성일 2026-12-01 · 최종 개정 2026-12-02 (3차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
+작성일 2026-12-01 · 최종 개정 2026-12-02 (4차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
 
 개정 이력: [Implementation Plan Revision History](Implementation%20Plan%20Revision%20History.md)
 
@@ -92,7 +92,7 @@ Protocol 값의 기준은 Firmware 저장소의 코드와 DLL이다. Firmware나
 
 | Link | 동작 | 근거 |
 |---|---|---|
-| Serial | 115200 bps, 8-N-1. Port를 닫아도 관리자 Unlock이 유지된다(Lock, 실패한 Unlock, Reset 전까지) | `.xml` `T:...EnvitAdminCommands` |
+| Serial | 115200 bps, 8-N-1. Port를 닫아도 관리자 Unlock이 유지된다(Lock, 실패한 Unlock, Reset 전까지). 응답 하나가 여러 번의 읽기로 나뉘어 들어오고 DLL의 Trace도 그 조각마다 온다. Protocol Log는 이어진 수신 조각을 한 줄로 보인다 | `.xml` `T:...EnvitAdminCommands`. 조각은 실측(2026-12-02, `COM10`) |
 | UDP | 마지막에 보낸 쪽으로 응답한다. 두 Program이 한 Device를 함께 쓸 수 없다. 보낸 쪽이 바뀌면 관리자 영역이 잠긴다 | `ENVIT_Protocol_DLL` Plan E1, E2 |
 | TCP | Device가 Server이고 연결은 하나만 받는다. 연결 중 두 번째 연결은 거부된다. 응답 없이 사라진 상대는 약 8 s 뒤에 끊는다. 새 연결은 관리자 영역이 잠긴 상태다 | 같은 Plan E3 |
 | Ethernet 기본값 | IP `192.168.0.100`, Port `1000`, UDP. Recovery Mode는 이 값 고정이다 | 같은 Plan §4.4, E10 |
@@ -228,7 +228,15 @@ Admin Mode:
 | Icon | `resource\icon.png`. 3초 길게 누르면 Key 입력 뒤 Admin Mode로 연결(§6.2) |
 | 상태 표시줄 | 대기, 연결 중, 실패 원인, 거부 안내 |
 
-TCP 연결 실패는 원인을 구분해 알린다: 거부(다른 Program이 연결 중), 시간 초과(주소에 Device가 없거나 UDP Mode이거나 Port가 다름), 도달 불가(`.xml` `M:...EnvitTcpTransport.#ctor`).
+TCP 연결 실패는 원인을 구분해 알린다.
+
+| 실패 | 경우 | 근거 |
+|---|---|---|
+| 거부 | Device가 UDP Mode이다, Port가 다르다, 또는 다른 Program이 연결 중이다 | 앞의 둘은 실측(2026-12-02, `PSU_MAIN_APP v00.09.14`): 약 2 s 뒤 `ConnectionRefused`. 셋째는 DLL `.xml`(TCP Mode에서 확인 필요) |
+| 시간 초과 | 주소에 Device가 없다 | DLL `.xml` `M:...EnvitTcpTransport.#ctor` |
+| 도달 불가 | 주소로 가는 Network가 없다 | 같은 곳 |
+
+DLL `.xml`은 UDP Mode와 다른 Port를 시간 초과의 경우로 적고 있으나 실제 Device는 거부로 답한다. DLL 문서의 수정 후보로 `ENVIT_Protocol_DLL`에 알린다(Instruction `v00.00.06` §10).
 
 ### 7.2 Main Window
 

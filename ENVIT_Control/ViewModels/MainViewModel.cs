@@ -1,15 +1,313 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using ENVIT_Control.Core;
+using ENVIT_Control.Core.Connection;
+using ENVIT_Control.Core.Device;
+using ENVIT_Control.Core.Logging;
+using ENVIT_Control.Core.Session;
+using ENVIT_Control.Localization;
+using ENVIT_Control.Services;
 using ENVIT_Control.Transport;
 
 namespace ENVIT_Control.ViewModels;
 
-/// <summary>View model of the main window.</summary>
-public partial class MainViewModel : ObservableObject
+/// <summary>Why the Main Window asks to be closed.</summary>
+public enum CloseReason
 {
-    /// <summary>Window title: product name and version (not translated, CLAUDE.md section 3).</summary>
+    /// <summary>The user pressed Disconnect.</summary>
+    Disconnect,
+
+    /// <summary>The device stopped answering (Plan D22).</summary>
+    LinkLost,
+}
+
+/// <summary>A place for one channel in an area. The controls of the channel come with the phase of the area.</summary>
+public sealed record ChannelSlot(int Number, string Label);
+
+/// <summary>A line of the Message Log as the screen shows it.</summary>
+public sealed record MessageLine(string Time, MessageLevel Level, string Text);
+
+/// <summary>A line of the Protocol Log as the screen shows it.</summary>
+public sealed record ProtocolLine(string Time, string Direction, string Hex);
+
+/// <summary>
+/// Main Window (Plan section 7.2, Instruction v00.00.06): the frame built from what the device answered at
+/// connection. What is shown or enabled comes from <see cref="SessionFeatures"/> only (Plan section 5.2,
+/// principle 6). Events of the session arrive on the worker thread and are passed to the UI thread with
+/// <c>post</c>.
+/// </summary>
+public partial class MainViewModel : ObservableObject, IDisposable
+{
+    public const int MessageLogCapacity = 1000;
+    public const int ProtocolLogCapacity = 2000;
+
+    private readonly DeviceSession _session;
+    private readonly IConnectionDialogs _dialogs;
+    private readonly Action<Action> _post;
+    private readonly Loc _loc = Loc.Instance;
+    private bool _closing;
+    private bool _disposed;
+
+    /// <param name="session">The connected device. The view model does not own it.</param>
+    /// <param name="dialogs">Notices.</param>
+    /// <param name="post">Runs an action on the UI thread.</param>
+    public MainViewModel(DeviceSession session, IConnectionDialogs dialogs, Action<Action> post)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(dialogs);
+        ArgumentNullException.ThrowIfNull(post);
+        _session = session;
+        _dialogs = dialogs;
+        _post = post;
+
+        DeviceInfo? info = session.Info;
+        Features = session.Features;
+        TriggerInputs = Slots(info?.TriggerInputs ?? 0, StringKeys.MainChannelIn);
+        TriggerOutputs = Slots(info?.TriggerOutputs ?? 0, StringKeys.MainChannelOut);
+        LedChannels = Slots(info?.LedChannels ?? 0, StringKeys.MainChannelLed);
+
+        _loc.PropertyChanged += OnLanguageChanged;
+        _session.OperationModeChanged += OnOperationModeChanged;
+        _session.LinkLost += OnLinkLost;
+        if (Features.ProtocolLog)
+        {
+            // The lines of the connection are there already; later lines arrive through the event.
+            foreach (ProtocolLogEntry entry in _session.ProtocolLog.Snapshot())
+            {
+                AddProtocolLine(entry);
+            }
+
+            _session.ProtocolLog.Added += OnProtocolLogAdded;
+        }
+
+        WriteConnectionMessages();
+    }
+
+    /// <summary>Window title: product name and version (not translated).</summary>
     public string Title { get; } = ToolInfo.Title;
 
     /// <summary>Version of the protocol DLL in use, for example "0.10.1".</summary>
     public string ProtocolVersionText { get; } = ProtocolLibrary.VersionText;
+
+    public SessionFeatures Features { get; }
+
+    public bool IsAdmin => _session.Mode == AccessMode.Admin;
+
+    public bool IsBootloader => _session.State == DeviceState.Bootloader;
+
+    /// <summary>Name of the link, for example "COM10".</summary>
+    public string LinkText => _session.Link.DisplayName;
+
+    /// <summary>Top bar: "Model name (application version)"; "Bootloader (version)" in the recovery mode.</summary>
+    public string DeviceTitle => _loc.Format(
+        StringKeys.MainDeviceTitle,
+        IsBootloader || _session.Info is null ? _loc[StringKeys.MainBootloader] : _session.Info.ModelName,
+        ToolInfo.ToVersionText(_session.FirmwareVersion));
+
+    public string ModeText => _loc[IsAdmin ? StringKeys.MainModeAdmin : StringKeys.MainModeUser];
+
+    /// <summary>"LED Control (current mode)".</summary>
+    public string LedControlHeader => _loc.Format(StringKeys.MainLedControl, OperationModeText);
+
+    public string OperationModeText => _session.OperationMode switch
+    {
+        OperationMode.Continuous => _loc[StringKeys.MainContinuous],
+        OperationMode.Strobe => _loc[StringKeys.MainStrobe],
+        OperationMode.Sequential => _loc[StringKeys.MainSequential],
+        _ => "-",
+    };
+
+    /// <summary>Text over an area that cannot be used (Plan D23).</summary>
+    public string UnavailableText => _loc[IsBootloader ? StringKeys.MainNotAvailableInRecovery : StringKeys.MainNotSupported];
+
+    // One slot per channel the device has (Plan D9).
+    public IReadOnlyList<ChannelSlot> TriggerInputs { get; }
+
+    public IReadOnlyList<ChannelSlot> TriggerOutputs { get; }
+
+    public IReadOnlyList<ChannelSlot> LedChannels { get; }
+
+    public ObservableCollection<MessageLine> Messages { get; } = [];
+
+    public ObservableCollection<ProtocolLine> ProtocolLines { get; } = [];
+
+    /// <summary>The newest message, shown in the log bar while the log is closed.</summary>
+    [ObservableProperty]
+    private string _lastMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool _isLogExpanded;
+
+    /// <summary>True while the screen is in Korean. Changed in Admin Mode only (Plan D17).</summary>
+    public bool IsKorean
+    {
+        get => _loc.Language == Loc.Korean;
+        set
+        {
+            if (Features.LanguageSwitch)
+            {
+                _loc.SetLanguage(value ? Loc.Korean : Loc.English);
+            }
+        }
+    }
+
+    /// <summary>Raised on the UI thread when the window should close and the connection end.</summary>
+    public event EventHandler<CloseReason>? CloseRequested;
+
+    /// <summary>Starts the periodic read of the session. Call it after the window is shown.</summary>
+    public void Start() => _session.Start();
+
+    [RelayCommand]
+    private void Disconnect() => RequestClose(CloseReason.Disconnect);
+
+    [RelayCommand]
+    private void ToggleLog() => IsLogExpanded = !IsLogExpanded;
+
+    // Data Save comes with Phase 2 and the Configuration Window with Phase 4 (Plan section 11): shown, not usable yet.
+    [RelayCommand(CanExecute = nameof(NotYet))]
+    private static void DataSave()
+    {
+    }
+
+    [RelayCommand(CanExecute = nameof(NotYet))]
+    private static void OpenConfiguration()
+    {
+    }
+
+    private static bool NotYet() => false;
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _loc.PropertyChanged -= OnLanguageChanged;
+        _session.OperationModeChanged -= OnOperationModeChanged;
+        _session.LinkLost -= OnLinkLost;
+        _session.ProtocolLog.Added -= OnProtocolLogAdded;
+    }
+
+    private void RequestClose(CloseReason reason)
+    {
+        if (_closing)
+        {
+            return;
+        }
+
+        _closing = true;
+        CloseRequested?.Invoke(this, reason);
+    }
+
+    private void WriteConnectionMessages()
+    {
+        AddMessage(MessageLevel.Info, _loc.Format(StringKeys.MsgConnected, LinkText, ModeText));
+        if (IsBootloader || _session.Info is not { } info)
+        {
+            AddMessage(MessageLevel.Warning, _loc.Format(StringKeys.MsgBootloader, ToolInfo.ToVersionText(_session.FirmwareVersion)));
+        }
+        else
+        {
+            AddMessage(MessageLevel.Info, _loc.Format(
+                StringKeys.MsgDevice, info.ModelName, info.SerialNumber, ToolInfo.ToVersionText(_session.FirmwareVersion)));
+            AddMessage(MessageLevel.Info, _loc.Format(
+                StringKeys.MsgChannels, info.LedChannels, info.TriggerInputs, info.TriggerOutputs, info.Motors));
+        }
+
+        if (IsAdmin)
+        {
+            AddMessage(MessageLevel.Info, _loc.Format(StringKeys.MsgProtocol, ProtocolVersionText));
+        }
+    }
+
+    private void AddMessage(MessageLevel level, string text)
+    {
+        if (Messages.Count >= MessageLogCapacity)
+        {
+            Messages.RemoveAt(0);
+        }
+
+        Messages.Add(new MessageLine(DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture), level, text));
+        LastMessage = text;
+    }
+
+    private void AddProtocolLine(ProtocolLogEntry entry)
+    {
+        // A serial link hands a response over in several reads (found on the device, Instruction v00.00.06
+        // section 10): received bytes that follow received bytes continue the same line.
+        if (entry.Kind == DeviceTraceKind.Received && ProtocolLines.Count > 0 && ProtocolLines[^1] is { Direction: "RX" } last)
+        {
+            ProtocolLines[^1] = last with { Hex = last.Hex.Length == 0 ? entry.HexText : $"{last.Hex} {entry.HexText}" };
+            return;
+        }
+
+        if (ProtocolLines.Count >= ProtocolLogCapacity)
+        {
+            ProtocolLines.RemoveAt(0);
+        }
+
+        ProtocolLines.Add(new ProtocolLine(
+            entry.Time.ToLocalTime().ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture), entry.Direction, entry.HexText));
+    }
+
+    private IReadOnlyList<ChannelSlot> Slots(int count, string labelKey) =>
+        [.. Enumerable.Range(1, count).Select(n => new ChannelSlot(n, _loc.Format(labelKey, n)))];
+
+    // ---- events of the session: worker thread ----
+
+    private void OnProtocolLogAdded(object? sender, ProtocolLogEntry entry) => _post(() =>
+    {
+        if (!_disposed)
+        {
+            AddProtocolLine(entry);
+        }
+    });
+
+    private void OnOperationModeChanged(object? sender, EventArgs e) => _post(() =>
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        OnPropertyChanged(nameof(OperationModeText));
+        OnPropertyChanged(nameof(LedControlHeader));
+        AddMessage(MessageLevel.Info, _loc.Format(StringKeys.MsgModeChanged, OperationModeText));
+    });
+
+    private void OnLinkLost(object? sender, EventArgs e) => _post(() =>
+    {
+        if (_disposed || _closing)
+        {
+            return;
+        }
+
+        string text = _loc[StringKeys.MsgLinkLost];
+        AddMessage(MessageLevel.Error, text);
+        _dialogs.ShowNotice(_loc[StringKeys.MainLinkLostTitle], text);
+        RequestClose(CloseReason.LinkLost);
+    });
+
+    // ---- language: UI thread ----
+
+    private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != Loc.IndexerName)
+        {
+            return;
+        }
+
+        // Texts made in C# follow the language; lines already in the logs stay as they were written.
+        OnPropertyChanged(nameof(IsKorean));
+        OnPropertyChanged(nameof(DeviceTitle));
+        OnPropertyChanged(nameof(ModeText));
+        OnPropertyChanged(nameof(OperationModeText));
+        OnPropertyChanged(nameof(LedControlHeader));
+        OnPropertyChanged(nameof(UnavailableText));
+    }
 }
