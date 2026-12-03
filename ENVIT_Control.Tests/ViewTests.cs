@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -12,6 +13,7 @@ using ENVIT_Control.Core.Logging;
 using ENVIT_Control.Core.Session;
 using ENVIT_Control.Core.Simulation;
 using ENVIT_Control.Localization;
+using ENVIT_Control.Services;
 using ENVIT_Control.ViewModels;
 using ENVIT_Control.Views;
 
@@ -35,6 +37,7 @@ public sealed class WpfHost : IDisposable
             // A plain application with the dictionaries App.xaml merges. The App class itself would open the
             // Connection Window with the real serial ports and settings file.
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            TextDragDrop.Disable();         // as App.OnStartup does (Plan D39)
             foreach (string dictionary in new[] { "Themes/Colors.xaml", "Themes/Controls.xaml" })
             {
                 app.Resources.MergedDictionaries.Add(new ResourceDictionary
@@ -82,6 +85,7 @@ public sealed class WpfHost : IDisposable
                 Settle();
                 check(window);
                 Settle();
+                Assert.All(TextInputs(window), box => Assert.False(box.AllowDrop));     // Plan D39, every window
                 Save(window, shotName);
             }
             finally
@@ -89,6 +93,27 @@ public sealed class WpfHost : IDisposable
                 window.Close();
             }
         });
+    }
+
+    /// <summary>The text boxes and password boxes the window holds.</summary>
+    public static List<UIElement> TextInputs(DependencyObject root)
+    {
+        var found = new List<UIElement>();
+        Walk(root);
+        return found;
+
+        void Walk(DependencyObject node)
+        {
+            if (node is TextBoxBase or PasswordBox)
+            {
+                found.Add((UIElement)node);
+            }
+
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+            {
+                Walk(VisualTreeHelper.GetChild(node, i));
+            }
+        }
     }
 
     /// <summary>Runs what the dispatcher has queued: bindings, layout, rendering.</summary>
@@ -170,6 +195,11 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.Equal("COM3", view.PortBox.SelectedItem);
                 Assert.True(view.AdminIcon.ActualHeight > 0);
                 Assert.Equal(TimeSpan.FromSeconds(3), ConnectionWindow.AdminHoldTime);
+
+                // The four boxes of the address and the port: no text is dropped into them (Plan D39).
+                List<UIElement> boxes = WpfHost.TextInputs(view);
+                Assert.Equal(5, boxes.Count);
+                Assert.All(boxes, box => Assert.False(box.AllowDrop));
             },
             "ConnectionWindow");
     }
@@ -185,8 +215,71 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.Equal("Admin Mode", view.Title);
                 Assert.Equal(32, view.KeyBox.MaxLength);
                 Assert.Null(view.Key);
+                Assert.Same(view.KeyBox, Assert.Single(WpfHost.TextInputs(view)));
+                Assert.False(view.KeyBox.AllowDrop);
             },
             "AdminKeyDialog");
+    }
+
+    [Fact]
+    public void TextBox_TextIsNotDraggedOrDropped_AndCopyStays()
+    {
+        TextBox box = null!;
+        TextBox other = null!;
+        _host.Show(
+            () =>
+            {
+                box = new TextBox { Text = "192168", Width = 120 };
+                other = new TextBox { Text = "777", Width = 120 };
+                var panel = new StackPanel();
+                panel.Children.Add(box);
+                panel.Children.Add(other);
+                return new Window { Width = 200, Height = 120, Content = panel };
+            },
+            _ =>
+            {
+                // The default style of WPF lets a text box take dropped text: the value on the box turns it off.
+                Assert.False(box.AllowDrop);
+                Assert.Equal(BaseValueSource.Local, DependencyPropertyHelper.GetValueSource(box, UIElement.AllowDropProperty).BaseValueSource);
+
+                // Copy by key or menu asks for the data in the same way and is not refused.
+                box.SelectAll();
+                var copy = new DataObjectCopyingEventArgs(new DataObject(), isDragDrop: false);
+                box.RaiseEvent(copy);
+                Assert.False(copy.CommandCancelled);
+                Assert.Equal(6, box.SelectionLength);
+
+                // A drag is refused. The caret goes to where the button went down: before the character under
+                // the left half ...
+                Rect left = box.GetRectFromCharacterIndex(3);
+                Rect right = box.GetRectFromCharacterIndex(3, trailingEdge: true);
+                Assert.True(right.X - left.X > 4);
+                double y = left.Y + (left.Height / 2);
+                TextDragDrop.RememberPress(box, new Point(left.X + 1, y));
+                var drag = new DataObjectCopyingEventArgs(new DataObject(), isDragDrop: true);
+                box.RaiseEvent(drag);
+                Assert.True(drag.CommandCancelled);
+                Assert.Equal("192168", box.Text);
+                Assert.Equal((3, 0), (box.SelectionStart, box.SelectionLength));
+
+                // ... and after it under the right half.
+                box.SelectAll();
+                TextDragDrop.RememberPress(box, new Point(right.X - 1, y));
+                drag = new DataObjectCopyingEventArgs(new DataObject(), isDragDrop: true);
+                box.RaiseEvent(drag);
+                Assert.True(drag.CommandCancelled);
+                Assert.Equal((4, 0), (box.SelectionStart, box.SelectionLength));
+
+                // The button went down on another box: the drag is refused and the selection is left alone.
+                box.SelectAll();
+                TextDragDrop.RememberPress(other, new Point(2, 2));
+                drag = new DataObjectCopyingEventArgs(new DataObject(), isDragDrop: true);
+                box.RaiseEvent(drag);
+                Assert.True(drag.CommandCancelled);
+                Assert.Equal((0, 6), (box.SelectionStart, box.SelectionLength));
+                Assert.Equal("777", other.Text);
+            },
+            "TextBox_NoDragDrop");
     }
 
     [Fact]

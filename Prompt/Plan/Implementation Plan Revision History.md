@@ -4,6 +4,7 @@
 
 | 차수 | 날짜 | 바뀐 § | 내용 | 이전 판 |
 |---|---|---|---|---|
+| 14차 | 2026-12-03 | 머리말, §3(D37, D39), §7, §11 | Phase 4 QA의 개발자 결정 반영: 모든 Text 입력 칸에서 Text를 끌어다 놓는 동작을 끈다(D39, §7). 주소 칸은 `.` Key로 옮기지 않고 Tab Key로 옮긴다는 결정을 D37에 적었다. Phase 4에 변경 Version `v00.03.06`을 더했다. 상태에 개발자의 수동 검사 완료를 적었다 | `previous/Implementation Plan_261203.md` |
 | 13차 | 2026-12-02 | 머리말, §3(D37, D38), §6.1, §7.3, §11 | Phase 4 QA의 개발자 결정 반영: Network Tab의 IP address, Subnet mask, Gateway를 Connection Window처럼 4칸에 나눠 입력(D37), 지금 쓰는 설정과 Ethernet Cable 상태의 문구는 Admin Mode에서만 보인다(D38, §6.1). Phase 4에 변경 Version `v00.03.05`를 더했다 | `previous/Implementation Plan_261202_12.md` |
 | 12차 | 2026-12-02 | 머리말, §7.1, §11 | Phase 4 장비 검사의 확인 결과 반영: TCP Mode에서 연결 중 두 번째 연결은 거부(`ConnectionRefused`)된다(§7.1의 "확인 필요"를 실측으로 바꿈). Phase 4의 장비 검사 결과가 있는 Test Case를 §11에 적었다. 상태에 Phase 4의 구현과 장비 검사를 적었다 | `previous/Implementation Plan_261202_11.md` |
 | 11차 | 2026-12-02 | 머리말, §3(D34 ~ D36), §7.3, §11 | Phase 4 범위 검토의 결정 반영: Configuration Window를 Main Window와 함께 조작(D34), 구현 전의 Tab은 이름을 보이고 비활성(D35), Network Tab의 Button은 Apply / Save / Read / Revert / Close(D36). Network Tab의 값 검사와 닿지 않는 주소의 경고(§7.3). Phase 4의 Version 구성(§11). Phase 3 Merge(`v00.03.00`)를 상태에 적었다 | `previous/Implementation Plan_261202_10.md` |

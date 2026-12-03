@@ -23,6 +23,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        TextDragDrop.Disable();         // every text box of the program (Plan D39)
         ShowConnectionWindow();
     }
 
