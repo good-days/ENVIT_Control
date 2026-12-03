@@ -258,6 +258,7 @@ public class DeviceSessionTests
         Assert.False(f.TriggerOutputState);
         Assert.False(f.ProtocolLog);
         Assert.False(f.LanguageSwitch);
+        Assert.False(f.NetworkStatusText);      // Admin Mode only (Plan D38)
         Assert.Equal([ConfigurationTab.Network], f.ConfigurationTabs);
     }
 
@@ -272,6 +273,8 @@ public class DeviceSessionTests
         Assert.True(f.TriggerOutputState);
         Assert.True(f.ProtocolLog);
         Assert.True(f.LanguageSwitch);
+        Assert.True(f.NetworkStatusText);
+        Assert.False(SessionFeatures.For(AccessMode.Admin, DeviceState.Bootloader, null).NetworkStatusText);
         Assert.Equal(
             [ConfigurationTab.Network, ConfigurationTab.Calibration, ConfigurationTab.Update, ConfigurationTab.Factory, ConfigurationTab.Psu, ConfigurationTab.System],
             f.ConfigurationTabs);

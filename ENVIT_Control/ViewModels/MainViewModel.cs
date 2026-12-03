@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using ENVIT_Control.Core;
 using ENVIT_Control.Core.Connection;
 using ENVIT_Control.Core.Device;
+using ENVIT_Control.Core.Link;
 using ENVIT_Control.Core.Logging;
 using ENVIT_Control.Core.Session;
 using ENVIT_Control.Localization;
@@ -22,6 +23,9 @@ public enum CloseReason
 
     /// <summary>The device stopped answering (Plan D22).</summary>
     LinkLost,
+
+    /// <summary>New network settings were applied and the device could not be reached again (Plan section 7.3).</summary>
+    ReconnectFailed,
 }
 
 /// <summary>A place for one channel in an area. The controls of the channel come with the phase of the area.</summary>
@@ -72,6 +76,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _loc.PropertyChanged += OnLanguageChanged;
         _session.OperationModeChanged += OnOperationModeChanged;
         _session.LinkLost += OnLinkLost;
+        _session.LinkChanged += OnLinkChanged;
         if (Features.ProtocolLog)
         {
             // The lines of the connection are there already; later lines arrive through the event.
@@ -101,6 +106,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             {
                 TriggerOutput = new TriggerOutputViewModel(session, post, AddMessage);
             }
+
+            Configuration = new ConfigurationViewModel(session, post, AddMessage, dialogs);
+            Configuration.ConnectionEnded += OnConnectionEnded;
         }
     }
 
@@ -159,6 +167,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// bootloader state and for a device without Trigger Output.</summary>
     public InternalTriggerViewModel? InternalTrigger { get; }
 
+    /// <summary>Configuration Window (Plan section 7.3). Null in the bootloader state: its Update tab comes with
+    /// Phase 6, and until then the Configuration button is off there.</summary>
+    public ConfigurationViewModel? Configuration { get; }
+
+    /// <summary>
+    /// The link the Connection Window should start with after this window closed: set when new network settings
+    /// were applied and the device could not be reached again (Plan section 7.3, D24). Null otherwise.
+    /// </summary>
+    public LinkSettings? NextLink { get; private set; }
+
+    /// <summary>Raised when the Configuration Window should be shown. The view opens it once and brings it to the
+    /// front after that; it is used together with the Main Window (Plan D34).</summary>
+    public event EventHandler? ConfigurationRequested;
+
     public ObservableCollection<MessageLine> Messages { get; } = [];
 
     public ObservableCollection<ProtocolLine> ProtocolLines { get; } = [];
@@ -198,7 +220,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>True while the device saves its user data: the window does not take other input (Plan section 4.4).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsIdle))]
-    [NotifyCanExecuteChangedFor(nameof(DataSaveCommand), nameof(DisconnectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DataSaveCommand), nameof(DisconnectCommand), nameof(OpenConfigurationCommand))]
     private bool _isSaving;
 
     public bool IsIdle => !IsSaving;
@@ -238,13 +260,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    // The Configuration Window comes with Phase 4 (Plan section 11): shown, not usable yet.
-    [RelayCommand(CanExecute = nameof(NotYet))]
-    private static void OpenConfiguration()
-    {
-    }
+    private bool CanOpenConfiguration => Configuration?.HasAvailableTab == true && !IsSaving;
 
-    private static bool NotYet() => false;
+    /// <summary>Configuration button of the top bar: shows the Configuration Window.</summary>
+    [RelayCommand(CanExecute = nameof(CanOpenConfiguration))]
+    private void OpenConfiguration() => ConfigurationRequested?.Invoke(this, EventArgs.Empty);
 
     public void Dispose()
     {
@@ -257,9 +277,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Continuous?.Dispose();
         TriggerOutput?.Dispose();
         InternalTrigger?.Dispose();
+        if (Configuration is not null)
+        {
+            Configuration.ConnectionEnded -= OnConnectionEnded;
+            Configuration.Dispose();
+        }
         _loc.PropertyChanged -= OnLanguageChanged;
         _session.OperationModeChanged -= OnOperationModeChanged;
         _session.LinkLost -= OnLinkLost;
+        _session.LinkChanged -= OnLinkChanged;
         _session.ProtocolLog.Added -= OnProtocolLogAdded;
     }
 
@@ -348,6 +374,37 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(OperationModeText));
         OnPropertyChanged(nameof(LedControlHeader));
         AddMessage(MessageLevel.Info, _loc.Format(StringKeys.MsgModeChanged, OperationModeText));
+    });
+
+    /// <summary>The program reached the device again over another link (changed network settings): the top bar
+    /// shows the new link.</summary>
+    private void OnLinkChanged(object? sender, EventArgs e) => _post(() =>
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        OnPropertyChanged(nameof(LinkText));
+        AddMessage(MessageLevel.Info, _loc.Format(StringKeys.MsgReconnected, LinkText));
+    });
+
+    /// <summary>
+    /// The Network tab applied new settings and the device did not answer at its new address: the connection is
+    /// over. The user is told once, and the Connection Window comes back with the new address filled in.
+    /// </summary>
+    private void OnConnectionEnded(object? sender, LinkSettings newLink) => _post(() =>
+    {
+        if (_disposed || _closing)
+        {
+            return;
+        }
+
+        NextLink = newLink;
+        string text = _loc.Format(StringKeys.NetReconnectFailed, newLink.DisplayName);
+        AddMessage(MessageLevel.Error, text);
+        _dialogs.ShowNotice(_loc[StringKeys.NetConfirmTitle], text);
+        RequestClose(CloseReason.ReconnectFailed);
     });
 
     private void OnLinkLost(object? sender, EventArgs e) => _post(() =>

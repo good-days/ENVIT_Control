@@ -169,4 +169,53 @@ Recovery 상태의 Device는 Master Key만 받습니다.</value></data>
   <data name="Msg_TriggerReadFailed" xml:space="preserve"><value>{0}: 설정을 읽을 수 없습니다({1}).</value></data>
   <data name="Trig_Read" xml:space="preserve"><value>읽기</value></data>
   <data name="Trig_ReadToolTip" xml:space="preserve"><value>이 Output의 현재 설정을 Device에서 읽어 보입니다. 아직 적용하지 않은 값은 읽은 값으로 바뀝니다.</value></data>
+  <data name="Msg_Reconnected" xml:space="preserve"><value>{0}(으)로 다시 연결했습니다.</value></data>
+  <data name="Cfg_TabNetwork" xml:space="preserve"><value>Network</value></data>
+  <data name="Cfg_TabCalibration" xml:space="preserve"><value>Calibration</value></data>
+  <data name="Cfg_TabUpdate" xml:space="preserve"><value>Update</value></data>
+  <data name="Cfg_TabFactory" xml:space="preserve"><value>Factory</value></data>
+  <data name="Cfg_TabPsu" xml:space="preserve"><value>PSU</value></data>
+  <data name="Cfg_TabSystem" xml:space="preserve"><value>System</value></data>
+  <data name="Net_MacSet" xml:space="preserve"><value>{0} (설정됨)</value></data>
+  <data name="Net_MacFromId" xml:space="preserve"><value>{0} (Device ID에서 계산)</value></data>
+  <data name="Net_InUse" xml:space="preserve"><value>지금 쓰는 설정: {0} {1}:{2}, Subnet Mask {3}, Gateway {4}</value></data>
+  <data name="Net_GatewayNone" xml:space="preserve"><value>없음</value></data>
+  <data name="Net_CableUp" xml:space="preserve"><value>Ethernet Cable: 연결됨</value></data>
+  <data name="Net_CableDown" xml:space="preserve"><value>Ethernet Cable: 연결 안 됨</value></data>
+  <data name="Net_NotReady" xml:space="preserve"><value>Device의 Ethernet Controller가 준비되지 않았습니다.</value></data>
+  <data name="Net_LoadFailed" xml:space="preserve"><value>Network 설정을 읽지 못했습니다. Read를 눌러 다시 시도하십시오.</value></data>
+  <data name="Msg_NetworkRead" xml:space="preserve"><value>Network: Device에서 설정을 읽었습니다.</value></data>
+  <data name="Msg_NetworkReadFailed" xml:space="preserve"><value>Network: 설정을 읽을 수 없습니다({0}).</value></data>
+  <data name="Cfg_Title" xml:space="preserve"><value>Configuration</value></data>
+  <data name="Cfg_Close" xml:space="preserve"><value>닫기</value></data>
+  <data name="Net_Mode" xml:space="preserve"><value>Mode</value></data>
+  <data name="Net_Address" xml:space="preserve"><value>IP 주소</value></data>
+  <data name="Net_SubnetMask" xml:space="preserve"><value>Subnet Mask</value></data>
+  <data name="Net_Gateway" xml:space="preserve"><value>Gateway</value></data>
+  <data name="Net_Port" xml:space="preserve"><value>Port</value></data>
+  <data name="Net_Mac" xml:space="preserve"><value>MAC 주소</value></data>
+  <data name="Net_Pending" xml:space="preserve"><value>이 설정은 아직 쓰이지 않습니다. Apply나 Save를 하면 Device가 이 설정을 씁니다.</value></data>
+  <data name="Net_AddressToolTip" xml:space="preserve"><value>Device의 IPv4 주소. 0.0.0.0, 127.x.x.x, 224.0.0.0 이상은 쓸 수 없습니다.</value></data>
+  <data name="Net_SubnetMaskToolTip" xml:space="preserve"><value>Subnet Mask, /1 ~ /30. 예: 255.255.255.0</value></data>
+  <data name="Net_GatewayToolTip" xml:space="preserve"><value>Gateway 주소. 0.0.0.0은 Gateway 없음입니다.</value></data>
+  <data name="Net_PortToolTip" xml:space="preserve"><value>Device의 Port, 1 ~ 65535</value></data>
+  <data name="Net_ReadToolTip" xml:space="preserve"><value>Device에서 Network 설정을 다시 읽습니다. 아직 적용하지 않은 값은 읽은 값으로 바뀝니다.</value></data>
+  <data name="Net_RevertToolTip" xml:space="preserve"><value>아직 적용하지 않은 수정을 버립니다. 보내는 것은 없습니다.</value></data>
+  <data name="Net_ConfirmTitle" xml:space="preserve"><value>Network</value></data>
+  <data name="Net_ConfirmBreak" xml:space="preserve"><value>Device가 새 설정을 쓰면서 지금의 연결이 끊깁니다. Program이 {0}(으)로 다시 연결합니다.</value></data>
+  <data name="Net_ConfirmUnreachable" xml:space="preserve"><value>경고: {0}은(는) 이 PC의 Subnet({1})에 없습니다. Device가 응답하지 않을 수 있고, 그 경우 Serial로 연결해 고쳐야 합니다.</value></data>
+  <data name="Net_ConfirmSave" xml:space="preserve"><value>Network 설정만이 아니라 Device의 User Data 전체가 저장됩니다. 다른 영역에서 바꾼 값도 함께 저장됩니다.</value></data>
+  <data name="Net_ConfirmContinue" xml:space="preserve"><value>계속하시겠습니까?</value></data>
+  <data name="Net_BusyApplying" xml:space="preserve"><value>설정을 적용하는 중...</value></data>
+  <data name="Net_BusySaving" xml:space="preserve"><value>Device에 저장하는 중...</value></data>
+  <data name="Net_BusyReconnecting" xml:space="preserve"><value>적용하고 {0}(으)로 다시 연결하는 중...</value></data>
+  <data name="Net_ReconnectFailed" xml:space="preserve"><value>Device의 Network 설정이 바뀌었으나 {0}에서 응답이 없습니다. 연결을 닫습니다. Connection Window에서 다시 연결하십시오. 새 주소가 채워져 있습니다.</value></data>
+  <data name="Msg_NetworkApplied" xml:space="preserve"><value>Network: 설정을 적용했습니다.</value></data>
+  <data name="Msg_NetworkSaved" xml:space="preserve"><value>Network: 설정을 적용하고 Device에 저장했습니다.</value></data>
+  <data name="Msg_NetworkSetRejected" xml:space="preserve"><value>Network: Device가 설정을 받아들이지 않았습니다({0}).</value></data>
+  <data name="Msg_NetworkApplyFailed" xml:space="preserve"><value>Network: 설정을 적용하지 못했습니다({0}).</value></data>
+  <data name="Msg_NetworkSaveFailed" xml:space="preserve"><value>Network: 설정을 저장하지 못했습니다({0}).</value></data>
+  <data name="Net_Save" xml:space="preserve"><value>저장</value></data>
+  <data name="Net_ApplyToolTip" xml:space="preserve"><value>고친 설정을 보내 Device가 쓰게 합니다. 저장하지 않으므로 Reset하면 저장된 설정으로 돌아갑니다.</value></data>
+  <data name="Net_SaveToolTip" xml:space="preserve"><value>Device가 설정을 쓰게 하고 Device의 User Data 전체와 함께 저장합니다.</value></data>
 </root>

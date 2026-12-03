@@ -1,10 +1,10 @@
 # ENVIT Control — Implementation Plan
 
-작성일 2026-12-01 · 최종 개정 2026-12-02 (10차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
+작성일 2026-12-01 · 최종 개정 2026-12-03 (14차) · 대상 `ENVIT_Control` (Windows GUI, .NET 10 WPF) · Tool Name `ENVIT_Control`
 
 개정 이력: [Implementation Plan Revision History](Implementation%20Plan%20Revision%20History.md)
 
-상태: Phase 1을 `develop`에 Merge했다(`v00.01.00`, 2026-12-02). Phase 2를 `develop`에 Merge했다(`v00.02.00`, 2026-12-02). Phase 3을 연속 진행(`CLAUDE.md` §5.6)으로 시작했다. 미결 항목과 확인이 필요한 항목은 §10.1에서 번호로 관리한다.
+상태: Phase 1을 `develop`에 Merge했다(`v00.01.00`, 2026-12-02). Phase 2를 `develop`에 Merge했다(`v00.02.00`, 2026-12-02). Phase 3을 `develop`에 Merge했다(`v00.03.00`, 2026-12-02). Phase 4를 연속 진행(`CLAUDE.md` §5.6)으로 마지막 Version(`v00.03.04`)까지 구현하고 장비 검사를 했다(2026-12-02). 개발자 QA에서 나온 변경을 `v00.03.05`(D37, D38)와 `v00.03.06`(D39)으로 반영한다. 개발자가 Phase 4의 수동 검사를 마쳤다(2026-12-03). `develop` Merge 전이다. 미결 항목과 확인이 필요한 항목은 §10.1에서 번호로 관리한다.
 
 ## 1. 목적과 범위
 
@@ -70,6 +70,12 @@ Protocol 값의 기준은 Firmware 저장소의 코드와 DLL이다. Firmware나
 | D31 | Trigger Output 설정의 적용 | Output마다 Apply Button을 두고, 누를 때 고친 값을 한 번에 보낸다(`TrigOut.SetAll`). 값을 고치는 것만으로는 보내지 않고, 아직 보내지 않은 값은 표시한다. Internal Trigger 주파수도 Apply로 보낸다 | 개발자 결정(2026-12-02, Phase 3 범위 검토). Device는 설정을 받을 때마다 진행 중인 Burst를 중단한다(`.xml` `T:...EnvitTrigOutCommands`) |
 | D32 | Trigger Output의 Delay와 Pulse | 화면에서 설정할 수 있는 값을 각각 1 ms(1000.0 µs)까지로 제한한다. Device는 6553.5 µs까지 받지만 Program은 그 위의 값을 보내지 않는다. Device가 이미 더 큰 값을 갖고 있으면 그대로 보이고, 고칠 때는 1 ms 이하여야 한다 | 개발자 결정(2026-12-02, Phase 3 QA) |
 | D33 | Trigger Output 영역의 구성 | Output마다 한 줄인 Table 형식으로 둔다: CH, On / Off, Source, Delay, Pulse, Burst와 Button 셋. Apply는 고친 값을 Device에 보내고, Read는 Device의 현재 값을 다시 읽어 보이며, Revert는 보내지 않고 고친 값을 되돌린다. Retrigger 설정과 Trigger State(Counter, 동작 표시등, Clear)는 Admin Mode에서만 보인다(§6.1) | 개발자 결정(2026-12-02, Phase 3 QA). 이전 구조 Host Program의 Trigger Out 화면과 같은 형식 |
+| D34 | Configuration Window의 방식 | Main Window와 함께 조작한다(Dialog가 아니다). Main Window 위에 떠 있고 Main Window가 닫히면 함께 닫힌다. 하나만 연다 | 개발자 결정(2026-12-02, Phase 4 범위 검토). PSU Tab의 측정값을 보며 Main Window에서 조작하는 경우 |
+| D35 | 아직 구현하지 않은 Tab | Mode가 보여야 하는 Tab(D12)은 이름을 보이고, 구현 전에는 누를 수 없게 둔다. Phase가 진행되며 켠다 | 개발자 결정(2026-12-02, Phase 4 범위 검토). D23과 같은 방식 |
+| D36 | Network Tab의 Button | Apply(고친 값을 적용, 저장 안 함), Save(적용하고 Device에 저장), Read(Device에서 다시 읽기), Revert(고친 값 되돌리기), Close. Trigger Output Table(D33)과 같은 방식이다 | 개발자 결정(2026-12-02, Phase 4 범위 검토) |
+| D37 | Network Tab의 주소 입력 | IP address, Subnet mask, Gateway는 Connection Window의 IP와 같은 방식으로 `.`을 기준으로 4칸에 나눠 입력한다(§7.1). 칸은 Tab Key로 옮기고 `.` Key로는 옮기지 않는다 | 개발자 결정(2026-12-02, Phase 4 QA). 두 창의 입력 방식을 맞춘다 |
+| D38 | Network Tab의 상태 문구 | "지금 쓰는 설정"(`In use now: …`)과 Ethernet Cable 상태의 문구는 Admin Mode에서만 보인다(§6.1). 적용 전 설정의 안내는 두 Mode에 보인다 | 개발자 결정(2026-12-02, Phase 4 QA) |
+| D39 | Text 입력 칸의 끌어다 놓기 | Program의 모든 Text 입력 칸에서 선택한 Text를 Mouse로 끌어 다른 칸이나 다른 Program으로 옮기는 동작(WPF의 기본 동작)을 끈다. 다른 곳에서 끌어온 Text도 받지 않는다. 칸에서 끌면 누른 자리부터 선택된다. Key와 Menu의 복사, 붙여넣기는 그대로다(§7) | 개발자 결정(2026-12-03, Phase 4 QA). 칸에 들어가면 전체 선택이 되어, 값을 선택하려고 끌면 값이 옆 칸으로 옮겨졌다 |
 | D24 | 연결 설정 저장 | 마지막으로 연결한 설정(Link 종류, Serial Port 이름, UDP / TCP, IP, Port)을 `%LOCALAPPDATA%\ENVIT_Control\settings.json`에 저장해 다음 실행 때 채운다. Key와 Mode는 저장하지 않는다(§7.1) | 개발자 결정(2026-12-02). Device 검색이 없어 주소를 직접 입력한다(R5) |
 
 ## 4. Device와 DLL 요약
@@ -181,6 +187,7 @@ Main Window의 주기는 0.5 s다(2026-12-02 결정): `Ps.GetOutputState`(`0x9B`
 | Internal Trigger 주파수와 설정 | 가능 | 가능 |
 | Data Save | 가능 | 가능 |
 | Configuration: Network | 가능 | 가능 |
+| Network Tab의 상태 문구(지금 쓰는 설정, Ethernet Cable) | 숨김 | 표시(D38) |
 | Configuration: Calibration, Update, Factory, PSU, System | 숨김 | 가능 |
 | Message Log | 가능 | 가능 |
 | Protocol Log | 숨김 | 가능 |
@@ -229,6 +236,8 @@ Admin Mode:
 
 ## 7. 화면 구성
 
+모든 창의 Text 입력 칸은 Text를 끌어다 놓는 동작이 없다(D39). Program이 시작할 때 한 곳에서 끈다.
+
 ### 7.1 Connection Window
 
 | 항목 | 내용 |
@@ -244,7 +253,7 @@ TCP 연결 실패는 원인을 구분해 알린다.
 
 | 실패 | 경우 | 근거 |
 |---|---|---|
-| 거부 | Device가 UDP Mode이다, Port가 다르다, 또는 다른 Program이 연결 중이다 | 앞의 둘은 실측(2026-12-02, `PSU_MAIN_APP v00.09.14`): 약 2 s 뒤 `ConnectionRefused`. 셋째는 DLL `.xml`(TCP Mode에서 확인 필요) |
+| 거부 | Device가 UDP Mode이다, Port가 다르다, 또는 다른 Program이 연결 중이다 | 앞의 둘은 실측(2026-12-02, `PSU_MAIN_APP v00.09.14`): 약 2 s 뒤 `ConnectionRefused`. 셋째도 실측(2026-12-02, `v00.09.15`, TCP Mode에서 연결 중 두 번째 연결): `ConnectionRefused`이고 첫 연결은 유지된다(Test Case `v00.03.04` 15) |
 | 시간 초과 | 주소에 Device가 없다 | DLL `.xml` `M:...EnvitTcpTransport.#ctor` |
 | 도달 불가 | 주소로 가는 Network가 없다 | 같은 곳 |
 
@@ -276,12 +285,15 @@ DLL `.xml`은 UDP Mode와 다른 Port를 시간 초과의 경우로 적고 있�
 
 | Tab | Mode | 내용 | Command |
 |---|---|---|---|
-| Network | User, Admin | IP, Subnet Mask, Gateway, MAC(읽기 전용), Port, Mode(UDP / TCP). Apply, Save, Close | `Eth.*` |
+| Network | User, Admin | IP, Subnet Mask, Gateway(각각 4칸, D37), MAC(읽기 전용), Port, Mode(UDP / TCP). Apply, Save, Read, Revert, Close(D36). Admin Mode에는 지금 쓰는 설정과 Ethernet Cable 상태의 문구가 더 있다(D38) | `Eth.*` |
 | Calibration | Admin | Channel별 Continuous Calibration Point 조회와 설정 | `Sys.GetContCal`, `SetContCal` |
 | Update | Admin | Firmware Image 선택, 검사, 전송, 진행 표시(§7.6) | `AdminDfu.*`, `EnvitAdminFirmwareImage` |
 | Factory | Admin | Board 정보, Channel 구성, Mode Mask, Fan Mask, Factory Data 상태, Build Type, FW Name, Admin Key 유무. 조회만(D14) | `AdminSys.Get*`, `HasAdminKey` |
 | PSU | Admin | §7.4 | `Ps.*`, `AdminPs.*` |
 | System | Admin | §7.5 | `Sys.*`, `Ps.EmergencyStop` |
+
+- Configuration Window는 Main Window와 함께 조작한다(D34). Mode가 보여야 하는 Tab은 모두 이름을 보이고 구현 전의 Tab은 누를 수 없다(D35). Bootloader 상태에서는 Update Tab이 생길 때까지 Configuration Button이 꺼져 있다.
+- Network Tab의 값은 고치는 것만으로는 보내지 않고 고친 칸을 표시한다. Apply와 Save가 고친 값을 `Eth.SetAll`로 보낸 뒤 `Eth.Apply` 또는 `Eth.Save`를 보낸다(D36). 보내기 전에 Device와 같은 규칙으로 값을 검사한다. Ethernet으로 연결 중이고 새 주소가 PC의 Adapter에서 닿지 않으면 적용 전에 경고한다.
 
 Network Tab의 적용 절차:
 
@@ -465,6 +477,22 @@ Version은 `v00.00.01`에서 시작한다. Phase 하나가 `develop` Merge 하�
 - 파일 형식: 새로 생기거나 바뀌는 것이 없다.
 - 장비 검사는 마지막 Version에서 한 번에 한다. Trigger Output을 켜면 TROUT1 / TROUT2 단자에 실제 Pulse가 나가므로, 그 검사 전에 멈추고 알린 뒤 허락받은 항목만 한다. 주파수는 낮은 값으로만 한다(100 kHz 근처의 부하는 Firmware에서 실측 전이다, Firmware Plan R26).
 - Device와 DLL 동작에서 오는 한계(규칙 A): 설정 Command는 값이 같아도 Trigger Output을 다시 설정하고 진행 중인 Burst를 중단한다(`.xml` `T:...EnvitTrigOutCommands`). Trigger Input Source는 `Unsupported`로 거부된다. 읽기는 Output 하나씩이다(DLL / Firmware 변경 후보: 읽기에도 `Both`). Internal Trigger 주파수는 Output 2개가 함께 쓰고 실제 주파수가 설정값과 다를 수 있다. Retrigger가 Restart이고 Burst가 Trigger 주기보다 길면 Burst가 끝나지 않는다(화면에 안내를 보인다). 설정은 RAM에 있고 Data Save를 해야 남는다.
+
+### Phase 4의 구성 (범위 검토 2026-12-02, 연속 진행)
+
+| Version | 내용 | 필요한 것 |
+|---|---|---|
+| `v00.03.01` | Device 계약 추가(Network 설정 읽기 / 쓰기, 상태, Apply, Save), 값 검사 규칙, 가상 Device 확장 | DLL `0.10.2` |
+| `v00.03.02` | 다시 연결: 적용 뒤 새 Link를 열고 응답을 기다린다. Admin Mode의 다시 Unlock, 연결 설정 파일 갱신 | — |
+| `v00.03.03` | Configuration Window 틀(Mode별 Tab)과 Network Tab 화면 | — |
+| `v00.03.04` | Apply / Save의 확인과 진행 표시, 다시 연결 실패 처리, Phase 4의 장비 검사 | Firmware `v00.09.15` |
+| `v00.03.05` | 변경: Network Tab의 주소 3개를 4칸 입력으로, 상태 문구는 Admin Mode만(D37, D38). `v00.03.04` Commit 뒤 개발자 QA에서 나온 것 | — |
+| `v00.03.06` | 변경: 모든 Text 입력 칸의 끌어다 놓기를 끈다(D39). 개발자의 수동 검사(2026-12-03)에서 나온 것 | — |
+
+- 범위 검토의 결정: D34(Configuration Window를 Main Window와 함께 조작), D35(구현 전의 Tab은 비활성), D36(Network Tab의 Button). QA에서 더한 결정: D37(주소 4칸 입력), D38(상태 문구는 Admin Mode만), D39(Text 입력 칸의 끌어다 놓기를 끈다).
+- 파일 형식: `settings.json`의 형식은 바뀌지 않는다. 새 설정으로 다시 연결되면 값만 갱신한다(D24).
+- 장비 검사는 마지막 Version에서 한 번에 한다. Network 설정을 바꾸는 검사(TCP 전환, IP 변경)는 RAM의 설정을 바꿨다가 되돌리며, 시작 전에 알리고 허락받은 항목만 한다. Save(Flash 기록)는 허락받은 경우에만 한다. Phase 1의 보류(TCP 연결, 두 번째 연결 거부)를 여기서 한다. 결과와 실측한 시간은 Test Case `Prompt/TC/Phase_v00.03/v00.03.04_Add_network_apply_and_save.md` §2, §3에 있다.
+- Device와 DLL 동작에서 오는 한계(규칙 A): 바뀐 설정을 적용하면 응답 뒤 Ethernet Link가 끊기고 최대 3.5 s 안에 새 설정이 된다. UDP는 끊김을 알리지 않는다(Program이 다시 연결한다, §7.3). 다시 연결하면 관리자 영역이 잠겨 메모리의 Key로 다시 Unlock한다(§6.2). Device는 Gateway와 Subnet의 관계, PC에서 닿는지를 검사하지 않는다(잘못 넣으면 Serial로 고쳐야 한다). Apply는 RAM에만 적용하고 Save는 User Data 전체를 저장한다. TCP는 연결을 하나만 받는다. MAC은 읽기 전용으로 둔다(`Eth.SetMac`은 쓰지 않는다).
 
 ### 의존 관계
 

@@ -119,6 +119,33 @@ public interface IControlDevice : IDisposable
     /// otherwise.</summary>
     InternalTriggerFrequency SetInternalTriggerFrequency(int hz);
 
+    // ---- user area: network settings (Instruction v00.03.01). The bootloader knows none of them. A set changes the
+    //      settings in RAM only; the device uses them after an apply or a save. ----
+
+    /// <summary>Network settings in RAM: mode, port, address, subnet mask, gateway (0xE0).</summary>
+    NetworkSettings GetNetworkSettings();
+
+    /// <summary>Sets the network settings in RAM at once and returns the ones the device has afterwards (0xE0).
+    /// Rejected as Range when a value is not valid; nothing changes then.</summary>
+    NetworkSettings SetNetworkSettings(NetworkSettings settings);
+
+    /// <summary>The settings in use and the state of the Ethernet link (0xE9).</summary>
+    NetworkStatus GetNetworkStatus();
+
+    /// <summary>
+    /// Applies the network settings in RAM without saving them (0xEF). When they differ from the ones in use
+    /// (<see cref="NetworkStatus.Pending"/>), an Ethernet link breaks after the response and the device uses the
+    /// new settings at the latest 3.5 s later; a serial link is not affected. Rejected as State when the settings
+    /// in RAM are not valid.
+    /// </summary>
+    void ApplyNetworkSettings();
+
+    /// <summary>
+    /// Saves the whole user data, network settings included, and applies the network settings like
+    /// <see cref="ApplyNetworkSettings"/> (0xE7). Takes up to about 4 s. Rejected as Fail when the save failed.
+    /// </summary>
+    void SaveNetworkSettings();
+
     // ---- administrator area: rejected as UnknownCommand while locked ----
 
     /// <summary>Name of the running firmware (0x71): <see cref="FirmwareNames"/>.</summary>

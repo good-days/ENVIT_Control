@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -12,6 +13,7 @@ using ENVIT_Control.Core.Logging;
 using ENVIT_Control.Core.Session;
 using ENVIT_Control.Core.Simulation;
 using ENVIT_Control.Localization;
+using ENVIT_Control.Services;
 using ENVIT_Control.ViewModels;
 using ENVIT_Control.Views;
 
@@ -35,6 +37,7 @@ public sealed class WpfHost : IDisposable
             // A plain application with the dictionaries App.xaml merges. The App class itself would open the
             // Connection Window with the real serial ports and settings file.
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            TextDragDrop.Disable();         // as App.OnStartup does (Plan D39)
             foreach (string dictionary in new[] { "Themes/Colors.xaml", "Themes/Controls.xaml" })
             {
                 app.Resources.MergedDictionaries.Add(new ResourceDictionary
@@ -82,6 +85,7 @@ public sealed class WpfHost : IDisposable
                 Settle();
                 check(window);
                 Settle();
+                Assert.All(TextInputs(window), box => Assert.False(box.AllowDrop));     // Plan D39, every window
                 Save(window, shotName);
             }
             finally
@@ -89,6 +93,27 @@ public sealed class WpfHost : IDisposable
                 window.Close();
             }
         });
+    }
+
+    /// <summary>The text boxes and password boxes the window holds.</summary>
+    public static List<UIElement> TextInputs(DependencyObject root)
+    {
+        var found = new List<UIElement>();
+        Walk(root);
+        return found;
+
+        void Walk(DependencyObject node)
+        {
+            if (node is TextBoxBase or PasswordBox)
+            {
+                found.Add((UIElement)node);
+            }
+
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+            {
+                Walk(VisualTreeHelper.GetChild(node, i));
+            }
+        }
     }
 
     /// <summary>Runs what the dispatcher has queued: bindings, layout, rendering.</summary>
@@ -170,6 +195,11 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.Equal("COM3", view.PortBox.SelectedItem);
                 Assert.True(view.AdminIcon.ActualHeight > 0);
                 Assert.Equal(TimeSpan.FromSeconds(3), ConnectionWindow.AdminHoldTime);
+
+                // The four boxes of the address and the port: no text is dropped into them (Plan D39).
+                List<UIElement> boxes = WpfHost.TextInputs(view);
+                Assert.Equal(5, boxes.Count);
+                Assert.All(boxes, box => Assert.False(box.AllowDrop));
             },
             "ConnectionWindow");
     }
@@ -185,8 +215,71 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.Equal("Admin Mode", view.Title);
                 Assert.Equal(32, view.KeyBox.MaxLength);
                 Assert.Null(view.Key);
+                Assert.Same(view.KeyBox, Assert.Single(WpfHost.TextInputs(view)));
+                Assert.False(view.KeyBox.AllowDrop);
             },
             "AdminKeyDialog");
+    }
+
+    [Fact]
+    public void TextBox_TextIsNotDraggedOrDropped_AndCopyStays()
+    {
+        TextBox box = null!;
+        TextBox other = null!;
+        _host.Show(
+            () =>
+            {
+                box = new TextBox { Text = "192168", Width = 120 };
+                other = new TextBox { Text = "777", Width = 120 };
+                var panel = new StackPanel();
+                panel.Children.Add(box);
+                panel.Children.Add(other);
+                return new Window { Width = 200, Height = 120, Content = panel };
+            },
+            _ =>
+            {
+                // The default style of WPF lets a text box take dropped text: the value on the box turns it off.
+                Assert.False(box.AllowDrop);
+                Assert.Equal(BaseValueSource.Local, DependencyPropertyHelper.GetValueSource(box, UIElement.AllowDropProperty).BaseValueSource);
+
+                // Copy by key or menu asks for the data in the same way and is not refused.
+                box.SelectAll();
+                var copy = new DataObjectCopyingEventArgs(new DataObject(), isDragDrop: false);
+                box.RaiseEvent(copy);
+                Assert.False(copy.CommandCancelled);
+                Assert.Equal(6, box.SelectionLength);
+
+                // A drag is refused. The caret goes to where the button went down: before the character under
+                // the left half ...
+                Rect left = box.GetRectFromCharacterIndex(3);
+                Rect right = box.GetRectFromCharacterIndex(3, trailingEdge: true);
+                Assert.True(right.X - left.X > 4);
+                double y = left.Y + (left.Height / 2);
+                TextDragDrop.RememberPress(box, new Point(left.X + 1, y));
+                var drag = new DataObjectCopyingEventArgs(new DataObject(), isDragDrop: true);
+                box.RaiseEvent(drag);
+                Assert.True(drag.CommandCancelled);
+                Assert.Equal("192168", box.Text);
+                Assert.Equal((3, 0), (box.SelectionStart, box.SelectionLength));
+
+                // ... and after it under the right half.
+                box.SelectAll();
+                TextDragDrop.RememberPress(box, new Point(right.X - 1, y));
+                drag = new DataObjectCopyingEventArgs(new DataObject(), isDragDrop: true);
+                box.RaiseEvent(drag);
+                Assert.True(drag.CommandCancelled);
+                Assert.Equal((4, 0), (box.SelectionStart, box.SelectionLength));
+
+                // The button went down on another box: the drag is refused and the selection is left alone.
+                box.SelectAll();
+                TextDragDrop.RememberPress(other, new Point(2, 2));
+                drag = new DataObjectCopyingEventArgs(new DataObject(), isDragDrop: true);
+                box.RaiseEvent(drag);
+                Assert.True(drag.CommandCancelled);
+                Assert.Equal((0, 6), (box.SelectionStart, box.SelectionLength));
+                Assert.Equal("777", other.Text);
+            },
+            "TextBox_NoDragDrop");
     }
 
     [Fact]
@@ -397,6 +490,154 @@ public sealed class ViewTests : IClassFixture<WpfHost>, IDisposable
                 Assert.True(view.ContinuousArea.IsEnabled);     // covered, not shown as "not supported"
             },
             "MainWindow_Saving");
+    }
+
+    // ---- Configuration Window and its Network tab (Plan section 7.3, D34 to D36; Instruction v00.03.03) ----
+
+    [Theory]
+    [InlineData(AccessMode.User, 1)]
+    [InlineData(AccessMode.Admin, 6)]
+    public void ConfigurationWindow_ShowsTheTabsOfTheModeAndTheNetworkSettings(AccessMode mode, int tabs)
+    {
+        var device = SimulatedDevice.Provisioned();
+        device.NetworkInRam = new NetworkSettings(
+            EthernetProtocol.Tcp, 2000, System.Net.IPAddress.Parse("192.168.0.100"), System.Net.IPAddress.Parse("255.255.255.0"),
+            System.Net.IPAddress.Any);                                  // set before and not applied: TCP, port 2000
+        MainViewModel viewModel = Session(device, mode, onUiThread: true);
+
+        _host.Show(
+            () => new ConfigurationWindow(viewModel.Configuration!),
+            window =>
+            {
+                var view = (ConfigurationWindow)window;
+                Assert.Equal("Configuration", view.Title);
+                for (int i = 0; i < 500 && viewModel.Configuration!.Network!.IsBusy; i++)
+                {
+                    WpfHost.Settle();
+                    Thread.Sleep(10);
+                }
+
+                WpfHost.Settle();
+                Assert.True(viewModel.Configuration!.Network!.IsLoaded);
+
+                // Every tab of the mode has its name; only the ones that are built can be opened (Plan D35).
+                List<TabItem> items = [.. Enumerable.Range(0, view.Tabs.Items.Count)
+                    .Select(i => (TabItem)view.Tabs.ItemContainerGenerator.ContainerFromIndex(i))];
+                Assert.Equal(tabs, items.Count);
+                Assert.True(items[0].IsEnabled);
+                Assert.True(items[0].IsSelected);
+                Assert.All(items.Skip(1), item => Assert.False(item.IsEnabled));
+                Assert.Equal("Network", Descendants<TextBlock>(items[0]).First().Text);
+
+                // The fields of the Network tab with the settings in the RAM of the device.
+                // Every address has four boxes, as in the Connection Window (Plan D37); the port has one.
+                List<TextBox> boxes = [.. Descendants<TextBox>(view.Tabs)];
+                Assert.Equal(
+                    ["192", "168", "0", "100", "255", "255", "255", "0", "0", "0", "0", "0", "2000"],
+                    boxes.Select(b => b.Text));
+                Assert.All(boxes.Take(12), b => Assert.Equal(3, b.MaxLength));
+                for (int row = 0; row < 3; row++)
+                {
+                    List<TextBox> line = [.. boxes.Skip(row * 4).Take(4)];
+                    Assert.Single(line.Select(b => Math.Round(b.TranslatePoint(new Point(0, 0), view).Y)).Distinct());
+                    Assert.Equal(line.Select(b => Left(b, view)).Order(), line.Select(b => Left(b, view)));
+                    Assert.All(line, b => Assert.Equal(Left(boxes[line.IndexOf(b)], view), Left(b, view), 0.5));    // the rows line up
+                    Assert.All(line, b => Assert.True(b.ActualWidth >= 40, $"A box is {b.ActualWidth} wide."));
+                }
+
+                Assert.Equal("TCP", ((dynamic)Descendants<ComboBox>(view.Tabs).Single().SelectedItem).Label as string);
+                List<string> texts = [.. Descendants<TextBlock>(view.Tabs).Where(t => t.IsVisible).Select(t => t.Text)];
+                Assert.Contains("02-00-00-51-4D-01 (from the device ID)", texts);
+                Assert.Contains("These settings are not in use yet. The device uses them after Apply or Save.", texts);
+
+                // What the device uses now and the state of the cable: Admin Mode only (Plan D38).
+                const string inUse = "In use now: UDP 192.168.0.100:1000, subnet mask 255.255.255.0, gateway none";
+                if (mode == AccessMode.Admin)
+                {
+                    Assert.Contains(inUse, texts);
+                    Assert.Contains("Ethernet cable: connected", texts);
+                }
+                else
+                {
+                    Assert.DoesNotContain(inUse, texts);
+                    Assert.DoesNotContain("Ethernet cable: connected", texts);
+                }
+
+                Assert.All(boxes, b => Assert.Equal(EditState.Same, b.Tag));
+
+                // Typing marks the box; an address the device would reject shows at once on its four boxes.
+                // Nothing is sent.
+                int calls = device.Calls.Count;
+                boxes[3].Text = "101";              // 192.168.0.101
+                boxes[5].Text = "0";                // 255.0.255.0
+                WpfHost.Settle();
+                Assert.Equal(
+                    [
+                        EditState.Same, EditState.Same, EditState.Same, EditState.Edited,
+                        EditState.Invalid, EditState.Invalid, EditState.Invalid, EditState.Invalid,
+                        EditState.Same, EditState.Same, EditState.Same, EditState.Same,
+                        EditState.Same,
+                    ],
+                    boxes.Select(b => b.Tag));
+                Assert.Same(view.FindResource("Brush.Edited"), boxes[3].Background);
+                Assert.NotSame(view.FindResource("Brush.Edited"), boxes[2].Background);
+                Assert.All(boxes.Skip(4).Take(4), b => Assert.Same(view.FindResource("Brush.Danger"), b.BorderBrush));
+                List<Button> buttons = [.. Descendants<Button>(view.Tabs).Where(b => b.IsVisible)];
+                Assert.Equal(["Apply", "Save", "Read", "Revert", "Close"], buttons.Select(b => b.Content as string));     // Plan D36
+                Assert.Equal([false, false, true, true, true], buttons.Select(b => b.IsEnabled));       // a field is not valid
+                boxes[6].Text = "0";                // 255.0.0.0
+                WpfHost.Settle();
+                Assert.Equal([EditState.Same, EditState.Edited, EditState.Edited, EditState.Same], boxes.Skip(4).Take(4).Select(b => b.Tag));
+                Assert.All(buttons, b => Assert.True(b.IsEnabled));
+                Assert.Equal(calls, device.Calls.Count);
+
+                // While an apply or a save runs the tab is covered.
+                Assert.NotEqual(Visibility.Visible, Descendants<Border>(view.Tabs).Single(b => b.Name == "WorkingCover").Visibility);
+            },
+            "ConfigurationWindow_" + mode);
+    }
+
+    [Fact]
+    public void MainWindow_ConfigurationButton_OpensOneWindowThatClosesWithIt()
+    {
+        MainViewModel viewModel = Session(SimulatedDevice.Provisioned(), AccessMode.User, onUiThread: true);
+        ConfigurationWindow? first = null;
+        bool closedWithMain = false;
+
+        _host.Show(
+            () => new MainWindow(viewModel),
+            window =>
+            {
+                var view = (MainWindow)window;
+                Assert.Null(view.ConfigurationWindow);
+
+                viewModel.OpenConfigurationCommand.Execute(null);
+                WpfHost.Settle();
+                first = view.ConfigurationWindow;
+                Assert.NotNull(first);
+                Assert.Same(view, first.Owner);         // in front of the Main Window, used together with it (Plan D34)
+                Assert.True(first.IsVisible);
+                Assert.True(view.IsEnabled);
+                first.Closed += (_, _) => closedWithMain = true;
+
+                // Asked again: the same window.
+                viewModel.OpenConfigurationCommand.Execute(null);
+                WpfHost.Settle();
+                Assert.Same(first, view.ConfigurationWindow);
+
+                // The Close button of the tab closes it; the next request opens a new one.
+                viewModel.Configuration!.CloseCommand.Execute(null);
+                WpfHost.Settle();
+                Assert.Null(view.ConfigurationWindow);
+                closedWithMain = false;
+                viewModel.OpenConfigurationCommand.Execute(null);
+                WpfHost.Settle();
+                Assert.NotSame(first, view.ConfigurationWindow);
+                view.ConfigurationWindow!.Closed += (_, _) => closedWithMain = true;
+            },
+            "MainWindow_WithConfiguration");
+
+        Assert.True(closedWithMain);        // an owned window goes with its owner
     }
 
     // ---- internal trigger of the Trigger header (Plan D10, Instruction v00.02.04) ----

@@ -1,4 +1,6 @@
+using System.Net;
 using ENVIT_Control.Core.Device;
+using ENVIT_Control.Core.Link;
 
 namespace ENVIT_Control.Core.Simulation;
 
@@ -383,7 +385,143 @@ public sealed class SimulatedDevice : IControlDevice
         }
 
         SaveCount++;
+        NetworkSaved = NetworkInRam;        // the whole user data is saved; the network settings are not applied by it
         Leave(CommandSave, true);
+    }
+
+    // ---- network settings (Instruction v00.03.01 section 4) ----
+
+    public const byte CommandNetworkAll = 0xE0;
+    public const byte CommandNetworkSave = 0xE7;
+    public const byte CommandNetworkStatus = 0xE9;
+    public const byte CommandNetworkApply = 0xEF;
+
+    /// <summary>Settings of a device without saved user data: UDP 192.168.0.100:1000 (Plan section 4.3). The subnet
+    /// mask and the gateway are made-up values of the simulation.</summary>
+    public static NetworkSettings DefaultNetwork { get; } = new(
+        EthernetProtocol.Udp, EthernetLink.DefaultPort, EthernetLink.DefaultAddress, new IPAddress([255, 255, 255, 0]), IPAddress.Any);
+
+    /// <summary>Settings in RAM: what the set command changes.</summary>
+    public NetworkSettings NetworkInRam { get; set; } = DefaultNetwork;
+
+    /// <summary>Settings the device uses: they follow the ones in RAM at an apply or a save.</summary>
+    public NetworkSettings NetworkInUse { get; set; } = DefaultNetwork;
+
+    /// <summary>Settings in the saved user data: what a reset brings back.</summary>
+    public NetworkSettings NetworkSaved { get; set; } = DefaultNetwork;
+
+    /// <summary>A made-up MAC address.</summary>
+    public string MacAddress { get; set; } = "02-00-00-51-4D-01";
+
+    public bool MacIsSet { get; set; }
+
+    public bool EthernetLinkUp { get; set; } = true;
+
+    public bool EthernetReady { get; set; } = true;
+
+    /// <summary>The link this object was opened over (<see cref="Open"/>). Null: not told, treated as serial.</summary>
+    public LinkSettings? OpenedOver { get; private set; }
+
+    /// <summary>How often the settings in use changed.</summary>
+    public int NetworkApplyCount { get; private set; }
+
+    /// <summary>
+    /// Opens a link to this board, as a connector does. A serial link always answers. A UDP link opens in any
+    /// case and answers only when it matches the settings in use; a TCP link that does not match is refused. A
+    /// new Ethernet link starts with the administrator area locked (Plan section 4.3).
+    /// </summary>
+    public SimulatedDevice Open(LinkSettings link)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        if (link is EthernetLink ethernet)
+        {
+            bool matches = EthernetReady && EthernetLinkUp && ethernet == NetworkInUse.ToLink();
+            if (ethernet.Protocol == EthernetProtocol.Tcp && !matches)
+            {
+                throw new LinkOpenException(LinkOpenFailure.Refused, "Simulated: no TCP server at this address.");
+            }
+
+            Responding = matches;
+            Unlocked = false;
+        }
+        else
+        {
+            Responding = true;
+        }
+
+        OpenedOver = link;
+        IsDisposed = false;
+        return this;
+    }
+
+    public NetworkSettings GetNetworkSettings()
+    {
+        Enter(nameof(GetNetworkSettings), CommandNetworkAll);
+        RejectInBootloader(CommandNetworkAll);
+        return Leave(CommandNetworkAll, NetworkInRam);
+    }
+
+    public NetworkSettings SetNetworkSettings(NetworkSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        Enter(nameof(SetNetworkSettings), CommandNetworkAll);
+        RejectInBootloader(CommandNetworkAll);
+        if (!settings.IsValid)
+        {
+            throw Reject(CommandNetworkAll, RejectCode.Range);
+        }
+
+        NetworkInRam = settings;
+        return Leave(CommandNetworkAll, settings);
+    }
+
+    public NetworkStatus GetNetworkStatus()
+    {
+        Enter(nameof(GetNetworkStatus), CommandNetworkStatus);
+        RejectInBootloader(CommandNetworkStatus);
+        return Leave(CommandNetworkStatus, new NetworkStatus(
+            EthernetLinkUp, EthernetReady, NetworkInUse, MacAddress, MacIsSet, Pending: NetworkInRam != NetworkInUse));
+    }
+
+    public void ApplyNetworkSettings()
+    {
+        Enter(nameof(ApplyNetworkSettings), CommandNetworkApply);
+        RejectInBootloader(CommandNetworkApply);
+        Leave(CommandNetworkApply, true);
+        UseNetworkInRam();
+    }
+
+    public void SaveNetworkSettings()
+    {
+        Enter(nameof(SaveNetworkSettings), CommandNetworkSave);
+        RejectInBootloader(CommandNetworkSave);
+        if (SaveFails)
+        {
+            throw Reject(CommandNetworkSave, RejectCode.Fail);
+        }
+
+        SaveCount++;
+        NetworkSaved = NetworkInRam;
+        Leave(CommandNetworkSave, true);
+        UseNetworkInRam();
+    }
+
+    /// <summary>After the response: the device starts to use the settings in RAM. When they differ, an Ethernet link
+    /// gets no more answers and its administrator unlock is gone; a serial link goes on.</summary>
+    private void UseNetworkInRam()
+    {
+        if (NetworkInRam == NetworkInUse)
+        {
+            return;
+        }
+
+        NetworkInUse = NetworkInRam;
+        NetworkApplyCount++;
+        if (OpenedOver is EthernetLink)
+        {
+            Responding = false;
+            Unlocked = false;
+        }
     }
 
     // ---- Trigger Outputs and the internal trigger source (Instruction v00.02.01 section 4) ----

@@ -62,6 +62,10 @@ public sealed record SessionFeatures
     /// <summary>Switch to Korean: Admin Mode only (Plan D17).</summary>
     public bool LanguageSwitch { get; private init; }
 
+    /// <summary>Network tab: the lines that tell what the device uses at this moment and the state of its Ethernet
+    /// cable. Admin Mode only (Plan D38).</summary>
+    public bool NetworkStatusText { get; private init; }
+
     /// <summary>Tabs of the Configuration Window, in the order of the screen.</summary>
     public IReadOnlyList<ConfigurationTab> ConfigurationTabs { get; private init; } = [];
 
@@ -92,6 +96,7 @@ public sealed record SessionFeatures
             DataSave = true,
             ProtocolLog = admin,
             LanguageSwitch = admin,
+            NetworkStatusText = admin,
             ConfigurationTabs = admin ? AdminTabs : UserTabs,
         };
     }

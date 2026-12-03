@@ -42,6 +42,71 @@ public sealed class MainViewModelTests : IDisposable
         return viewModel;
     }
 
+    // ---- a link that changes (Instruction v00.03.02) ----
+
+    [Fact]
+    public async Task LinkChanged_ShowsTheNewLinkAndWritesAMessage()
+    {
+        var device = SimulatedDevice.Provisioned();
+        var udp = new EthernetLink(EthernetProtocol.Udp, System.Net.IPAddress.Parse("192.168.0.100"), 1000);
+        var options = new SessionOptions { ReconnectTimeout = TimeSpan.FromSeconds(2), ReconnectRetryDelay = TimeSpan.FromMilliseconds(5) };
+        DeviceSession session = new SessionConnector(new FakeConnector(device.Open), options).Connect(udp, AccessMode.User).Session!;
+        var vm = new MainViewModel(session, _dialogs, action => action());
+        _cleanup.Add(vm);
+        _cleanup.Add(session);
+        Assert.Equal("UDP 192.168.0.100:1000", vm.LinkText);
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        await session.SetNetworkSettingsAsync(new NetworkSettings(
+            EthernetProtocol.Tcp, 1001, System.Net.IPAddress.Parse("192.168.0.101"), System.Net.IPAddress.Parse("255.255.255.0"), System.Net.IPAddress.Any))
+            .WaitAsync(TimeSpan.FromSeconds(5));
+        NetworkApplyResult result = await session.ApplyNetworkAsync(save: false).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(NetworkApplyOutcome.Reconnected, result.Outcome);
+        Assert.Equal("TCP 192.168.0.101:1001", vm.LinkText);
+        Assert.Contains(nameof(MainViewModel.LinkText), changed);
+        Assert.Equal("Connected again over TCP 192.168.0.101:1001.", vm.Messages[^1].Text);
+        Assert.Empty(_dialogs.Notices);         // not a lost link
+    }
+
+    [Fact]
+    public async Task ReconnectFailed_TellsOnceAndClosesWithTheNewLinkToStartFrom()
+    {
+        var device = SimulatedDevice.Provisioned();
+        var udp = new EthernetLink(EthernetProtocol.Udp, System.Net.IPAddress.Parse("192.168.0.100"), 1000);
+        var options = new SessionOptions
+        {
+            PollInterval = TimeSpan.FromMilliseconds(10),
+            ReconnectTimeout = TimeSpan.FromMilliseconds(200),
+            ReconnectRetryDelay = TimeSpan.FromMilliseconds(5),
+        };
+        DeviceSession session = new SessionConnector(new FakeConnector(device.Open), options).Connect(udp, AccessMode.User).Session!;
+        var vm = new MainViewModel(session, _dialogs, action => action());
+        _cleanup.Add(vm);
+        _cleanup.Add(session);
+        var reasons = new List<CloseReason>();
+        vm.CloseRequested += (_, reason) => reasons.Add(reason);
+        vm.Start();
+        NetworkTabViewModel network = vm.Configuration!.Network!;
+        await network.LoadAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        network.HostAddresses = () => [];
+        network.AddressText = "10.9.8.7";
+        device.Fault = method => device.NetworkApplyCount > 0 ? new DeviceException(DeviceFailure.Timeout, 0, "no answer") : null;
+
+        await network.ApplyCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.Delay(80);       // a link loss notice of the status read would come now; it must not
+
+        var newLink = new EthernetLink(EthernetProtocol.Udp, System.Net.IPAddress.Parse("10.9.8.7"), 1000);
+        Assert.Equal(newLink, vm.NextLink);
+        Assert.Equal([CloseReason.ReconnectFailed], reasons);
+        const string text = "The device has new network settings and did not answer at UDP 10.9.8.7:1000. The connection is closed. "
+            + "Connect again from the Connection Window; the new address is filled in there.";
+        Assert.Equal([("Network", text)], _dialogs.Notices);
+        Assert.Equal(text, vm.Messages[^1].Text);
+        Assert.Equal(ENVIT_Control.Core.Logging.MessageLevel.Error, vm.Messages[^1].Level);
+    }
+
     // ---- what the frame shows ----
 
     [Fact]
@@ -264,11 +329,33 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Empty(_dialogs.Notices);
     }
 
-    [Fact]
-    public void Configuration_IsNotUsableYet()
+    [Theory]
+    [InlineData(AccessMode.User, 1)]
+    [InlineData(AccessMode.Admin, 6)]
+    public void Configuration_AsksTheViewToShowTheWindow(AccessMode mode, int tabs)
     {
-        MainViewModel vm = Create(SimulatedDevice.Provisioned(), AccessMode.Admin, out _);
+        MainViewModel vm = Create(SimulatedDevice.Provisioned(), mode, out _);
+        int asked = 0;
+        vm.ConfigurationRequested += (_, _) => asked++;
 
+        Assert.Equal(tabs, vm.Configuration!.Tabs.Count);
+        Assert.True(vm.OpenConfigurationCommand.CanExecute(null));
+        vm.OpenConfigurationCommand.Execute(null);
+        vm.OpenConfigurationCommand.Execute(null);
+
+        Assert.Equal(2, asked);         // the view keeps one window and brings it to the front (Plan D34)
+
+        // Not while the device saves.
+        vm.IsSaving = true;
+        Assert.False(vm.OpenConfigurationCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void Configuration_InTheBootloader_IsOffUntilItsTabExists()
+    {
+        MainViewModel vm = Create(SimulatedDevice.Bootloader(), AccessMode.Admin, out _);
+
+        Assert.Null(vm.Configuration);
         Assert.False(vm.OpenConfigurationCommand.CanExecute(null));
     }
 

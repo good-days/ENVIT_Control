@@ -1,5 +1,8 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using ENVIT_Control.Core.Device;
+using ENVIT_Control.Core.Link;
 using ENVIT_Protocol;
 
 namespace ENVIT_Control.Transport;
@@ -161,7 +164,55 @@ public sealed class ProtocolControlDevice : IControlDevice
         return ToFrequency(Call(() => _device.IntTrig.SetFreq((uint)hz)));
     }
 
+    public NetworkSettings GetNetworkSettings()
+    {
+        EnvitEthAll all = Call(() => _device.Eth.GetAll());
+        return ToNetwork(all.Mode, all.Port, all.GetIp(), all.GetSubnet(), all.GetGateway());
+    }
+
+    public NetworkSettings SetNetworkSettings(NetworkSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentOutOfRangeException.ThrowIfNegative(settings.Port);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(settings.Port, ushort.MaxValue);
+        var all = new EnvitEthAll(
+            settings.Mode == EthernetProtocol.Tcp ? EnvitEthMode.Tcp : EnvitEthMode.Udp, (ushort)settings.Port,
+            ToBytes(settings.Address, nameof(settings)), ToBytes(settings.SubnetMask, nameof(settings)), ToBytes(settings.Gateway, nameof(settings)));
+        EnvitEthAll applied = Call(() => _device.Eth.SetAll(all));
+        return ToNetwork(applied.Mode, applied.Port, applied.GetIp(), applied.GetSubnet(), applied.GetGateway());
+    }
+
+    public NetworkStatus GetNetworkStatus()
+    {
+        EnvitEthStatus status = Call(() => _device.Eth.GetStatus());
+        return new NetworkStatus(
+            LinkUp: status.Link,
+            Ready: status.Ready,
+            InUse: ToNetwork(status.Mode, status.Port, status.GetIp(), status.GetSubnet(), status.GetGateway()),
+            MacAddress: BitConverter.ToString(status.GetMac()),
+            MacIsSet: status.MacSource == EnvitEthMacSource.User,
+            Pending: status.Pending);
+    }
+
+    public void ApplyNetworkSettings() => Call(() => _device.Eth.Apply());
+
+    public void SaveNetworkSettings() => Call(() => _device.Eth.Save());
+
     public string GetFirmwareName() => ToText(Call(() => _device.AdminSys.GetFwName()));
+
+    private static NetworkSettings ToNetwork(EnvitEthMode mode, ushort port, byte[] ip, byte[] subnet, byte[] gateway) => new(
+        mode == EnvitEthMode.Tcp ? EthernetProtocol.Tcp : EthernetProtocol.Udp, port, new IPAddress(ip), new IPAddress(subnet), new IPAddress(gateway));
+
+    /// <summary>The wire carries 4 bytes in network order; the device checks the value.</summary>
+    private static byte[] ToBytes(IPAddress address, string name)
+    {
+        if (address is null || address.AddressFamily != AddressFamily.InterNetwork)
+        {
+            throw new ArgumentException("The network settings need IPv4 addresses.", name);
+        }
+
+        return address.GetAddressBytes();
+    }
 
     /// <summary>The contract counts the Trigger Outputs from 0; the protocol names them To1 and To2.</summary>
     private static EnvitTrigOutSelect ToSelect(int output) => output switch
